@@ -32,12 +32,16 @@ import {
   type Profile,
 } from "./nutrition.js";
 import { searchFoods } from "./foods.js";
+import { BarcodeError, BarcodeLookup } from "./barcode.js";
 import { AnalysisError, type Analyzer, type AnalysisResult } from "./ai.js";
 import { Billing, billingSummary, isPro, type UserBillingRow } from "./billing.js";
 
 export interface AppOptions {
   db: DB;
   analyzer: Analyzer | null;
+  /** Which AI service analyzes meals, shown to users in the privacy note. */
+  aiProvider?: "claude" | "gemini" | null;
+  barcode?: BarcodeLookup;
   billing: Billing | null;
   freeDailyScans: number;
   secureCookies: boolean;
@@ -75,7 +79,7 @@ const EntrySchema = z.object({
   fiber: z.number().min(0).max(500).default(0),
   sugar: z.number().min(0).max(1000).default(0),
   sodium: z.number().min(0).max(50000).default(0),
-  source: z.enum(["database", "ai_photo", "ai_text", "quick", "favorite", "copy"]),
+  source: z.enum(["database", "barcode", "ai_photo", "ai_text", "quick", "favorite", "copy"]),
 });
 
 type Entry = z.infer<typeof EntrySchema> & { id: number };
@@ -149,6 +153,8 @@ export function createApp(opts: AppOptions) {
   const auth = requireAuth(db);
   const loginLimiter = new RateLimiter(opts.authAttemptsPer15Min ?? 10, 15 * 60_000);
   const aiLimiter = new RateLimiter(20, 60_000);
+  const barcodeLimiter = new RateLimiter(30, 60_000);
+  const barcode = opts.barcode ?? new BarcodeLookup();
 
   // ---------- helpers ----------
 
@@ -223,6 +229,7 @@ export function createApp(opts: AppOptions) {
   app.get("/api/config", (_req, res) =>
     res.json({
       aiEnabled: !!opts.analyzer,
+      aiProvider: opts.analyzer ? (opts.aiProvider ?? "claude") : null,
       billingEnabled: !!opts.billing,
       freeDailyScans: opts.freeDailyScans,
       prices: opts.prices,
@@ -270,6 +277,22 @@ export function createApp(opts: AppOptions) {
   });
 
   app.get("/api/foods", (req, res) => res.json(searchFoods(String(req.query.q ?? ""))));
+
+  app.get(
+    "/api/barcode/:code",
+    auth,
+    wrap(async (req, res) => {
+      if (!barcodeLimiter.take(`barcode:${req.userId}`)) throw new HttpError(429, "You're scanning very fast. Wait a moment and try again.");
+      try {
+        const food = await barcode.lookup(String(req.params.code));
+        if (!food) throw new HttpError(404, "We couldn't find that product. Try Search or Quick add.", "barcode_not_found");
+        res.json(food);
+      } catch (e) {
+        if (e instanceof BarcodeError) throw new HttpError(e.status, e.userMessage);
+        throw e;
+      }
+    }),
+  );
 
   // ---------- account ----------
 

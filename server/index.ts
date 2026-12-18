@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
 import { createApp } from "./app.js";
-import { ClaudeAnalyzer, type Analyzer } from "./ai.js";
+import { ClaudeAnalyzer, GeminiAnalyzer, type Analyzer } from "./ai.js";
 import { Billing } from "./billing.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -16,20 +16,30 @@ const env = process.env;
 
 const db = openDb(env.DATABASE_PATH ?? path.resolve(here, "../data/forkcast.db"));
 
+let aiProvider: "claude" | "gemini" | null = null;
+
 async function makeAnalyzer(): Promise<Analyzer | null> {
   // Deterministic analyzer for automated end-to-end tests only. It can never
   // be enabled in production: NODE_ENV must be "test" as well.
   if (env.NODE_ENV === "test" && env.FORKCAST_TEST_ANALYZER === "1") {
     const { FixtureAnalyzer } = await import("../tests/fixtureAnalyzer.js");
     console.log("[forkcast] using test fixture analyzer");
+    aiProvider = "claude";
     return new FixtureAnalyzer();
   }
-  const hasCreds = env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_PROFILE;
-  if (!hasCreds) {
-    console.warn("[forkcast] ANTHROPIC_API_KEY not set: AI scanning disabled (manual logging still works).");
-    return null;
+  // Claude is used when its credentials are set; otherwise Google Gemini, which has a free tier.
+  if (env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_PROFILE) {
+    console.log("[forkcast] AI scanning: Claude");
+    aiProvider = "claude";
+    return new ClaudeAnalyzer(env.AI_MODEL ?? "claude-opus-5-5");
   }
-  return new ClaudeAnalyzer(env.AI_MODEL ?? "claude-opus-5-5");
+  if (env.GEMINI_API_KEY) {
+    console.log("[forkcast] AI scanning: Google Gemini");
+    aiProvider = "gemini";
+    return new GeminiAnalyzer(env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined);
+  }
+  console.warn("[forkcast] No ANTHROPIC_API_KEY or GEMINI_API_KEY: AI scanning disabled (barcode, search and manual logging still work).");
+  return null;
 }
 
 function makeBilling(): Billing | null {
@@ -49,9 +59,15 @@ function makeBilling(): Billing | null {
   });
 }
 
+// Offline product database for automated end-to-end tests only (NODE_ENV must be "test").
+const barcode =
+  env.NODE_ENV === "test" && env.FORKCAST_TEST_BARCODE === "1" ? (await import("../tests/fixtureBarcode.js")).fixtureBarcodeLookup() : undefined;
+
 const app = createApp({
+  barcode,
   db,
   analyzer: await makeAnalyzer(),
+  aiProvider,
   billing: makeBilling(),
   freeDailyScans: Number(env.FREE_DAILY_SCANS ?? 2),
   secureCookies: env.NODE_ENV === "production",

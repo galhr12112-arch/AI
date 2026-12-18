@@ -4,12 +4,13 @@ import { Icon, Segmented, Sheet, Spinner, useApp } from "../ui";
 import { fmt, MEAL_LABEL, prepareImage, scaleNutrients, sumNutrients } from "../util";
 import { NutrientGrid, Stepper } from "./Today";
 import { ScanReview } from "./ScanReview";
+import { BarcodeScanner } from "./Barcode";
 
 type Mode = "scan" | "describe" | "search" | "saved" | "quick";
 
 export function AddFood({ date, meal: initialMeal, onClose, onLogged }: { date: string; meal: Meal; onClose: () => void; onLogged: () => void }) {
   const { me, config, toast, openPaywall, setMe } = useApp();
-  const [mode, setMode] = useState<Mode>(config.aiEnabled ? "scan" : "search");
+  const [mode, setMode] = useState<Mode>("scan");
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const [review, setReview] = useState<{ analysis: Analysis; analysisId: string; image?: { mediaType: string; base64: string; previewUrl: string }; text?: string } | null>(null);
 
@@ -88,12 +89,8 @@ export function AddFood({ date, meal: initialMeal, onClose, onLogged }: { date: 
         ))}
       </div>
 
-      {(mode === "scan" || mode === "describe") && !config.aiEnabled && (
-        <p className="notice">
-          <Icon name="info" size={18} /> AI scanning isn't switched on for this server yet. Search and quick add work normally.
-        </p>
-      )}
-      {mode === "scan" && config.aiEnabled && <ScanPane outOfScans={outOfScans} onAnalyze={(image, text) => runAnalysis({ image, text })} />}
+      {mode === "scan" && <ScanTab date={date} meal={meal} outOfScans={outOfScans} onLog={log} onAnalyze={(image, text) => runAnalysis({ image, text })} />}
+      {mode === "describe" && !config.aiEnabled && <AiOffNotice />}
       {mode === "describe" && config.aiEnabled && <DescribePane outOfScans={outOfScans} onAnalyze={(text) => runAnalysis({ text })} />}
       {mode === "search" && <SearchPane date={date} meal={meal} onLog={log} />}
       {mode === "saved" && <SavedPane date={date} meal={meal} onLog={log} />}
@@ -102,7 +99,52 @@ export function AddFood({ date, meal: initialMeal, onClose, onLogged }: { date: 
   );
 }
 
+function AiOffNotice() {
+  return (
+    <p className="notice">
+      <Icon name="info" size={18} /> Meal photo scanning isn't switched on for this server yet. Barcode scanning, search and quick add work normally.
+    </p>
+  );
+}
+
+function ScanTab({
+  date,
+  meal,
+  outOfScans,
+  onLog,
+  onAnalyze,
+}: {
+  date: string;
+  meal: Meal;
+  outOfScans: boolean;
+  onLog: (e: NewEntry[]) => void;
+  onAnalyze: (img: { mediaType: string; base64: string; previewUrl: string }, text?: string) => Promise<boolean>;
+}) {
+  const { config } = useApp();
+  const [kind, setKind] = useState<"photo" | "barcode">(config.aiEnabled ? "photo" : "barcode");
+  const [product, setProduct] = useState<Food | null>(null);
+  if (product)
+    return <PortionPicker food={product} date={date} meal={meal} source="barcode" backLabel="Scan another" onBack={() => setProduct(null)} onLog={onLog} />;
+  return (
+    <>
+      <Segmented
+        label="What to scan"
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "photo", label: "Meal photo" },
+          { value: "barcode", label: "Barcode" },
+        ]}
+      />
+      {kind === "barcode" && <BarcodeScanner onFound={setProduct} />}
+      {kind === "photo" && !config.aiEnabled && <AiOffNotice />}
+      {kind === "photo" && config.aiEnabled && <ScanPane outOfScans={outOfScans} onAnalyze={onAnalyze} />}
+    </>
+  );
+}
+
 function ScanPane({ outOfScans, onAnalyze }: { outOfScans: boolean; onAnalyze: (img: { mediaType: string; base64: string; previewUrl: string }, text?: string) => Promise<boolean> }) {
+  const { config } = useApp();
   const camRef = useRef<HTMLInputElement>(null);
   const libRef = useRef<HTMLInputElement>(null);
   const [image, setImage] = useState<{ mediaType: string; base64: string; previewUrl: string } | null>(null);
@@ -172,7 +214,11 @@ function ScanPane({ outOfScans, onAnalyze }: { outOfScans: boolean; onAnalyze: (
         </>
       )}
       {error && <p className="form-error">{error}</p>}
-      <p className="fine">Photos are analyzed and then discarded. We never store them.</p>
+      <p className="fine">
+        {config.aiProvider === "gemini"
+          ? "Photos are sent to Google Gemini for analysis. Forkcast never stores them."
+          : "Photos are analyzed and then discarded. We never store them."}
+      </p>
     </div>
   );
 }
@@ -280,7 +326,23 @@ function SearchPane({ date, meal, onLog }: { date: string; meal: Meal; onLog: (e
   );
 }
 
-function PortionPicker({ food, date, meal, onBack, onLog }: { food: Food; date: string; meal: Meal; onBack: () => void; onLog: (e: NewEntry[]) => void }) {
+function PortionPicker({
+  food,
+  date,
+  meal,
+  onBack,
+  onLog,
+  source = "database",
+  backLabel = "Back to search",
+}: {
+  food: Food;
+  date: string;
+  meal: Meal;
+  onBack: () => void;
+  onLog: (e: NewEntry[]) => void;
+  source?: "database" | "barcode";
+  backLabel?: string;
+}) {
   const [unit, setUnit] = useState<"serving" | "grams">("serving");
   const [servings, setServings] = useState(1);
   const [grams, setGrams] = useState(food.serving.grams);
@@ -290,9 +352,11 @@ function PortionPicker({ food, date, meal, onBack, onLog }: { food: Food; date: 
   return (
     <div className="pane">
       <button className="link" onClick={onBack}>
-        <Icon name="chevronL" size={16} /> Back to search
+        <Icon name="chevronL" size={16} /> {backLabel}
       </button>
       <h3 className="picked-name">{food.name}</h3>
+      {food.brand && <p className="muted picked-brand">{food.brand}</p>}
+      {food.servingIsDefault && <p className="fine">No serving size on file, so this starts at 100 g. Adjust to what you had.</p>}
       <Segmented
         label="Portion unit"
         value={unit}
@@ -317,7 +381,7 @@ function PortionPicker({ food, date, meal, onBack, onLog }: { food: Food; date: 
       <button
         className="btn btn-primary btn-block"
         disabled={g <= 0}
-        onClick={() => onLog([{ date, meal, name: food.name, portion, grams: Math.round(g), ...n, source: "database" }])}
+        onClick={() => onLog([{ date, meal, name: food.name, portion, grams: Math.round(g), ...n, source }])}
       >
         Add {fmt(n.kcal)} kcal
       </button>

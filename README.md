@@ -28,6 +28,7 @@ Research on Cal AI's reviews and coverage (Dec 2026) shows a highly rated app wi
 
 ### Free
 - 2 AI scans per day (photo or text description; the limit is set by `FREE_DAILY_SCANS`). Corrections and non-food photos don't count against it
+- Barcode scanning of packaged foods with the phone camera (or by typing the number), from the free Open Food Facts database, with no daily limit
 - Food search (about 100 reference foods, USDA-derived), recent foods, quick add, saved meals, copy yesterday
 - Calorie ring, protein/carbs/fat, water, streaks, weight log with trend chart, 14-day calorie chart
 - CSV export of everything, and account deletion
@@ -64,7 +65,7 @@ Security notes: passwords use scrypt and session tokens are stored only as SHA-2
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/galhr12112-arch/ai)
 
-Sign in to Render, press **Deploy**, and Render builds the `Dockerfile` and gives you a public `https://….onrender.com` address that works on any phone or computer. Paste your Anthropic key when it asks (or leave it empty for now). On the free plan the server sleeps when idle and its disk is wiped on each redeploy, so accounts there are for trying the app out. For real users, add a persistent disk mounted at `/app/data`.
+Sign in to Render, press **Deploy**, and Render builds the `Dockerfile` and gives you a public `https://….onrender.com` address that works on any phone or computer. Paste a free Gemini key or an Anthropic key when it asks (or leave both empty for now: barcode scanning and search work without any key). On the free plan the server sleeps when idle and its disk is wiped on each redeploy, so accounts there are for trying the app out. For real users, add a persistent disk mounted at `/app/data`.
 
 The same `Dockerfile` runs on any host that takes one (Railway, Fly.io, a VPS): `docker build -t forkcast . && docker run -p 8787:8787 forkcast`.
 
@@ -87,8 +88,13 @@ npm run dev
 
 Without any keys the app still runs. AI scanning and subscriptions show as "not switched on", and everything else works.
 
-### AI (Claude)
-Set `ANTHROPIC_API_KEY`. The default model is `claude-opus-5-5`, with server-side refusal fallbacks on. Each scan is one image plus a short structured response, roughly 2–3 cents at Opus 5.5 prices. `AI_MODEL` lets you choose a cheaper model (for example `claude-sonnet-5-5` or `claude-haiku-5-5`) if you want to lower cost or offer more free scans. Measure accuracy on your own meal photos before switching.
+### AI meal scanning: Claude or free Gemini
+Set one key. If both are set, Claude is used.
+
+- **Google Gemini (free tier):** create a key at https://aistudio.google.com/apikey (a Google account is enough, no card) and set `GEMINI_API_KEY`. The app uses `gemini-flash-latest` (falling back to `gemini-2.5-flash`); `GEMINI_MODEL` overrides it. The free tier has daily limits, and on it Google may use submitted photos to improve its products. The app's privacy note says so when Gemini is in use.
+- **Claude:** set `ANTHROPIC_API_KEY`. The default model is `claude-opus-5-5`, with server-side refusal fallbacks on. Each scan is one image plus a short structured response, roughly 2–3 cents at Opus 5.5 prices. `AI_MODEL` lets you choose a cheaper model (for example `claude-sonnet-5-5` or `claude-haiku-5-5`). Measure accuracy on your own meal photos before switching.
+
+Barcode scanning needs no key: products come from [Open Food Facts](https://world.openfoodfacts.org) (Open Database License).
 
 ### Stripe
 1. Create a product "Forkcast Pro" with two recurring prices (monthly, yearly). Put their IDs in `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY`, and keep `PRICE_*_DISPLAY` in sync.
@@ -101,7 +107,7 @@ Set `ANTHROPIC_API_KEY`. The default model is `claude-opus-5-5`, with server-sid
 ```bash
 npm run typecheck   # server + web
 npm test            # 23 unit + API tests (auth, isolation, quotas, webhooks, CSV, math)
-npm run test:e2e    # 16 browser checks on an iPhone viewport, saves screenshots/
+npm run test:e2e    # 17 browser checks on an iPhone viewport, saves screenshots/
 ```
 
 The e2e script uses Playwright. If it isn't installed on your machine, run `npm i -D playwright && npx playwright install chromium` once.

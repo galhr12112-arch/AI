@@ -53,12 +53,37 @@ function mealPng(w = 320, h = 240) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
+// ---------- a fake camera that films an EAN-13 barcode ----------
+// Chromium plays this Y4M file as its camera, so the real in-browser decoder runs.
+function ean13Y4m(code, file, w = 640, h = 480) {
+  const L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"];
+  const G = ["0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111"];
+  const R = L.map((p) => [...p].map((b) => (b === "0" ? "1" : "0")).join(""));
+  const PARITY = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+  const d = [...code].map(Number);
+  let bits = "101";
+  for (let i = 1; i <= 6; i++) bits += (PARITY[d[0]][i - 1] === "L" ? L : G)[d[i]];
+  bits += "01010";
+  for (let i = 7; i <= 12; i++) bits += R[d[i]];
+  bits += "101";
+  const module = 4, left = Math.floor((w - bits.length * module) / 2);
+  const Y = Buffer.alloc(w * h, 255);
+  for (let y = Math.floor(h * 0.3); y < Math.floor(h * 0.7); y++)
+    for (let i = 0; i < bits.length; i++) if (bits[i] === "1") Y.fill(0, y * w + left + i * module, y * w + left + (i + 1) * module);
+  const UV = Buffer.alloc((w / 2) * (h / 2) * 2, 128);
+  const frame = Buffer.concat([Buffer.from("FRAME\n"), Y, UV]);
+  fs.writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F10:1 Ip A1:1 C420jpeg\n`), ...Array(10).fill(frame)]));
+}
+const CAMERA = path.join(tmp, "barcode.y4m");
+ean13Y4m("5901234123457", CAMERA);
+
 // ---------- server ----------
 const server = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], {
   env: {
     ...process.env,
     NODE_ENV: "test",
     FORKCAST_TEST_ANALYZER: "1",
+    FORKCAST_TEST_BARCODE: "1",
     PORT: String(PORT),
     DATABASE_PATH: path.join(tmp, "e2e.db"),
     FREE_DAILY_SCANS: "2",
@@ -80,14 +105,14 @@ for (let i = 0; i < 100; i++) {
   await new Promise((r) => setTimeout(r, 100));
 }
 
-const browser = await chromium.launch();
-const context = await browser.newContext({ ...devices["iPhone 13"] });
+const browser = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${CAMERA}`] });
+const context = await browser.newContext({ ...devices["iPhone 13"], permissions: ["camera"] });
 const page = await context.newPage();
 const consoleErrors = [];
 page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && consoleErrors.push(m.text()));
 page.on("pageerror", (e) => consoleErrors.push(String(e)));
 // Every failing API call must be one the test deliberately triggers.
-const EXPECTED_API_ERRORS = [/401 GET \/api\/me/, /400 POST \/api\/auth\/signup/, /401 POST \/api\/auth\/login/, /502 POST \/api\/billing\/checkout/];
+const EXPECTED_API_ERRORS = [/404 GET \/api\/barcode\/40000000/, /401 GET \/api\/me/, /400 POST \/api\/auth\/signup/, /401 POST \/api\/auth\/login/, /502 POST \/api\/billing\/checkout/];
 const unexpectedApi = [];
 page.on("response", async (r) => {
   if (r.status() < 400 || !r.url().includes("/api/")) return;
@@ -172,9 +197,29 @@ try {
     await page.locator("section", { has: page.locator("#meal-breakfast") }).getByText("118 kcal").waitFor();
   });
 
+  await check("barcode: camera scan finds a product and logs it; unknown code explains", async () => {
+    await page.getByRole("button", { name: "Add to Snacks" }).click();
+    await page.getByRole("radio", { name: "Barcode" }).click();
+    await page.getByRole("button", { name: /Scan a barcode/ }).click();
+    await page.getByRole("heading", { name: "Protein yogurt, vanilla" }).waitFor({ timeout: 15000 });
+    await page.getByText("Test Dairy").waitFor();
+    await shot("barcode-product");
+    await page.getByRole("button", { name: "Add 132 kcal" }).click();
+    await page.getByText("Logged to snacks.").waitFor();
+    await page.locator("section", { has: page.locator("#meal-snack") }).getByText("132 kcal").waitFor();
+
+    await page.getByRole("button", { name: "Add to Snacks" }).click();
+    await page.getByRole("radio", { name: "Barcode" }).click();
+    await page.getByLabel("Or type the number under the barcode").fill("40000000");
+    await page.getByRole("button", { name: "Look up" }).click();
+    await page.getByRole("alert").getByText(/couldn't find product 40000000/).waitFor();
+    await page.getByRole("button", { name: "Close" }).first().click();
+  });
+
   await check("photo scan -> review -> adjust -> correct -> log", async () => {
     await page.getByRole("button", { name: "Add to Lunch" }).click();
     await page.getByRole("tab", { name: "Scan" }).click();
+    await page.getByRole("radio", { name: "Meal photo" }).click();
     await page.getByTestId("camera-input").setInputFiles({ name: "lunch.png", mimeType: "image/png", buffer: mealPng() });
     await page.getByAltText("Your meal").waitFor();
     await page.getByRole("button", { name: "Analyze meal" }).click();

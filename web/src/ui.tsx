@@ -39,6 +39,7 @@ const paths: Record<string, ReactNode> = {
   ),
   star: <path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" />,
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6z" />,
+  barcode: <path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12M4 4h3M17 4h3M4 20h3M17 20h3" />,
   today: (
     <>
       <circle cx="12" cy="12" r="8" />

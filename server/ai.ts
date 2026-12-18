@@ -221,3 +221,133 @@ export class ClaudeAnalyzer implements Analyzer {
     return normalizeResult(json);
   }
 }
+
+// ---------- Google Gemini (free tier available) ----------
+
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}>;
+
+/** Converts the JSON Schema above into the OpenAPI subset Gemini's responseSchema accepts. */
+export function toGeminiSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(toGeminiSchema);
+  if (!schema || typeof schema !== "object") return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema as Record<string, unknown>)) {
+    if (k === "additionalProperties") continue;
+    if (k === "type" && typeof v === "string") out.type = v.toUpperCase();
+    else if (k === "properties" && v && typeof v === "object") {
+      out.properties = Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, toGeminiSchema(pv)]));
+    } else if (k === "items") out.items = toGeminiSchema(v);
+    else out[k] = v;
+  }
+  return out;
+}
+
+const GEMINI_SCHEMA = toGeminiSchema(RESULT_JSON_SCHEMA);
+
+interface GeminiResponse {
+  error?: { code?: number; message?: string; status?: string; details?: { reason?: string }[] };
+  promptFeedback?: { blockReason?: string };
+  candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+}
+
+export class GeminiAnalyzer implements Analyzer {
+  private models: string[];
+  constructor(
+    private apiKey: string,
+    model?: string,
+    private fetchImpl: FetchLike = fetch as unknown as FetchLike,
+  ) {
+    // "gemini-flash-latest" follows Google's current Flash model; the pinned
+    // name is a fallback if the alias is ever unavailable for a key.
+    this.models = model ? [model] : ["gemini-flash-latest", "gemini-2.5-flash"];
+  }
+
+  private body(input: AnalyzeInput, withSchema: boolean) {
+    const parts: Record<string, unknown>[] = [];
+    if (input.image) parts.push({ inlineData: { mimeType: input.image.mediaType, data: input.image.base64 } });
+    const text = buildUserContent({ ...input, image: undefined })
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .join("\n\n");
+    parts.push({ text });
+    const system = withSchema
+      ? SYSTEM_PROMPT
+      : `${SYSTEM_PROMPT}\n\nReply with only a JSON object that matches this JSON Schema:\n${JSON.stringify(RESULT_JSON_SCHEMA)}`;
+    return {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        ...(withSchema ? { responseSchema: GEMINI_SCHEMA } : {}),
+        maxOutputTokens: 8192,
+        temperature: 0.2,
+      },
+    };
+  }
+
+  private async call(model: string, input: AnalyzeInput, withSchema: boolean): Promise<{ status: number; data: GeminiResponse }> {
+    try {
+      const res = await this.fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
+        body: JSON.stringify(this.body(input, withSchema)),
+        signal: AbortSignal.timeout(90_000),
+      });
+      return { status: res.status, data: ((await res.json().catch(() => ({}))) ?? {}) as GeminiResponse };
+    } catch (error) {
+      throw new AnalysisError(`Gemini connection error: ${String(error)}`, 502, "Couldn't reach the food scanner. Check your connection and try again.");
+    }
+  }
+
+  async analyze(input: AnalyzeInput): Promise<AnalysisResult> {
+    let result: { status: number; data: GeminiResponse } | null = null;
+    for (const model of this.models) {
+      result = await this.call(model, input, true);
+      // Some models reject parts of a response schema: retry once with the schema in the prompt.
+      const keyProblem = result.data.error?.details?.some((d) => d.reason === "API_KEY_INVALID");
+      if (result.status === 400 && !keyProblem && /schema/i.test(result.data.error?.message ?? "")) {
+        result = await this.call(model, input, false);
+      }
+      if (result.status !== 404) break;
+    }
+    const { status, data } = result!;
+
+    if (status !== 200) {
+      const msg = data.error?.message ?? "";
+      const keyProblem = data.error?.details?.some((d) => d.reason === "API_KEY_INVALID") || /api key/i.test(msg);
+      if (keyProblem || status === 401 || status === 403) {
+        throw new AnalysisError(`Gemini auth failed (${status}): check GEMINI_API_KEY. ${msg}`, 503, "The food scanner isn't available right now.");
+      }
+      if (status === 429) {
+        throw new AnalysisError(`Gemini quota or rate limit: ${msg}`, 503, "The free food scanner is at its limit right now. Try again in a few minutes, or log by search.");
+      }
+      if (status === 400) {
+        throw new AnalysisError(`Gemini bad request: ${msg}`, 422, "We couldn't process that photo. Try a different one.");
+      }
+      throw new AnalysisError(`Gemini API error ${status}: ${msg}`, 502, "The food scanner had a problem. Please try again.");
+    }
+
+    if (data.promptFeedback?.blockReason) {
+      throw new AnalysisError(`Gemini blocked prompt: ${data.promptFeedback.blockReason}`, 422, "We can't analyze that image. Try a photo of just your meal.");
+    }
+    const candidate = data.candidates?.[0];
+    if (!candidate) throw new AnalysisError("Gemini returned no candidates", 502, "We couldn't read that estimate. Please try again.");
+    if (candidate.finishReason === "MAX_TOKENS") {
+      throw new AnalysisError("Gemini output truncated", 502, "That meal was too complex to read in one go. Try a closer photo.");
+    }
+    if (candidate.finishReason && candidate.finishReason !== "STOP") {
+      throw new AnalysisError(`Gemini stopped: ${candidate.finishReason}`, 422, "We can't analyze that image. Try a photo of just your meal.");
+    }
+    const text = (candidate.content?.parts ?? []).flatMap((p) => (p.thought || !p.text ? [] : [p.text])).join("");
+    let json: unknown;
+    try {
+      json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    } catch {
+      throw new AnalysisError("Gemini returned non-JSON output", 502, "We couldn't read that estimate. Please try again.");
+    }
+    return normalizeResult(json);
+  }
+}

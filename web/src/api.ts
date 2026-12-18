@@ -89,6 +89,9 @@ export interface Food {
   category: string;
   per100: Nutrients;
   serving: { label: string; grams: number };
+  brand?: string;
+  /** Barcode products without a listed serving use 100 g. */
+  servingIsDefault?: boolean;
 }
 
 export interface RecentFood extends Nutrients {
@@ -184,6 +187,7 @@ export interface ProgressData {
 
 export interface AppConfig {
   aiEnabled: boolean;
+  aiProvider: "claude" | "gemini" | null;
   billingEnabled: boolean;
   freeDailyScans: number;
   prices: { monthly: string; yearly: string; trialDays: number };
@@ -232,6 +236,7 @@ export const api = {
   deleteEntry: (id: number) => request("DELETE", `/api/entries/${id}`),
   copyEntries: (from: string, to: string, meal?: Meal) => request<Entry[]>("POST", "/api/entries/copy", { from, to, meal }),
   recent: () => request<RecentFood[]>("GET", "/api/recent"),
+  barcode: (code: string) => request<Food>("GET", `/api/barcode/${encodeURIComponent(code)}`),
   foods: (q: string) => request<Food[]>("GET", `/api/foods?q=${encodeURIComponent(q)}`),
   favorites: () => request<Favorite[]>("GET", "/api/favorites"),
   addFavorite: (name: string, items: Favorite["items"]) => request<Favorite>("POST", "/api/favorites", { name, items }),

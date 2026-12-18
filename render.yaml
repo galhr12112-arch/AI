@@ -5,6 +5,8 @@ services:
     plan: free
     healthCheckPath: /api/config
     envVars:
+      - key: GEMINI_API_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: FREE_DAILY_SCANS
