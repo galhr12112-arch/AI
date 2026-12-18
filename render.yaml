@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: forkcast
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/config
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FREE_DAILY_SCANS
+        value: "2"

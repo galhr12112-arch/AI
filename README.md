@@ -60,18 +60,26 @@ tests/             node:test unit + API tests; Playwright end-to-end script
 
 Security notes: passwords use scrypt and session tokens are stored only as SHA-256 hashes. Mutating requests require a custom header (CSRF). Every query is scoped by `user_id`. Pro entitlements are enforced on the server, never only in the UI. The CSV export neutralizes spreadsheet formulas. Photos are downscaled on the device, sent once to the model, and never stored.
 
-## Running it
+## Open it on the web (one click)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/galhr12112-arch/ai)
+
+Sign in to Render, press **Deploy**, and Render builds the `Dockerfile` and gives you a public `https://….onrender.com` address that works on any phone or computer. Paste your Anthropic key when it asks (or leave it empty for now). On the free plan the server sleeps when idle and its disk is wiped on each redeploy, so accounts there are for trying the app out. For real users, add a persistent disk mounted at `/app/data`.
+
+The same `Dockerfile` runs on any host that takes one (Railway, Fly.io, a VPS): `docker build -t forkcast . && docker run -p 8787:8787 forkcast`.
+
+## Running it on your computer
 
 Requires Node 22.13+.
 
 ```bash
 npm install
-cp .env.example .env   # fill in keys (see below)
-npm run build
-npm start              # serves API + app on http://localhost:8787
+npm run app            # builds, then serves the app on http://localhost:8787
 ```
 
-Development, with hot reload (API on 8787, web on 5173):
+Keep that terminal open, and open http://localhost:8787 in a browser on the same computer. To set keys, copy `.env.example` to `.env` and fill it in; the server reads it at start.
+
+Development, with hot reload (open http://localhost:5173):
 
 ```bash
 npm run dev

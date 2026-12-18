@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
@@ -6,6 +7,11 @@ import { ClaudeAnalyzer, type Analyzer } from "./ai.js";
 import { Billing } from "./billing.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+// Load settings from .env in the project root, if there is one. Variables that
+// are already set (for example by a hosting provider) take precedence.
+const envFile = path.resolve(here, "../.env");
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 const env = process.env;
 
 const db = openDb(env.DATABASE_PATH ?? path.resolve(here, "../data/forkcast.db"));
@@ -58,4 +64,11 @@ const app = createApp({
 });
 
 const port = Number(env.PORT ?? 8787);
-app.listen(port, () => console.log(`[forkcast] listening on http://localhost:${port}`));
+const host = env.HOST ?? "0.0.0.0";
+app.listen(port, host, () => {
+  if (!fs.existsSync(path.resolve(here, "../dist/web/index.html"))) {
+    console.log(`[forkcast] API listening on port ${port}. Open the app at http://localhost:5173 (npm run dev).`);
+  } else {
+    console.log(`[forkcast] Open the app at http://localhost:${port}`);
+  }
+});

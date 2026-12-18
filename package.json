@@ -7,10 +7,11 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "build": "vite build",
-    "start": "NODE_ENV=production tsx server/index.ts",
+    "start": "node --import tsx server/index.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:e2e": "node tests/e2e.mjs",
+    "app": "npm run build && node --import tsx server/index.ts"
   },
   "keywords": [],
   "author": "",
@@ -37,5 +38,8 @@
     "vite": "^8.4.4"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
 }
