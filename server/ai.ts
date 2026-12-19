@@ -329,7 +329,7 @@ export class GeminiAnalyzer implements Analyzer {
     };
   }
 
-  private async call(model: string, input: AnalyzeInput, withSchema: boolean): Promise<{ status: number; data: GeminiResponse }> {
+  private async callOnce(model: string, input: AnalyzeInput, withSchema: boolean): Promise<{ status: number; data: GeminiResponse }> {
     try {
       const res = await this.fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
@@ -339,9 +339,34 @@ export class GeminiAnalyzer implements Analyzer {
       });
       return { status: res.status, data: ((await res.json().catch(() => ({}))) ?? {}) as GeminiResponse };
     } catch (error) {
-      throw new AnalysisError(`Gemini connection error: ${String(error)}`, 502, "Couldn't reach the food scanner. Check your connection and try again.");
+      const timedOut = (error as { name?: string })?.name === "TimeoutError";
+      throw new AnalysisError(
+        `Gemini ${timedOut ? "timeout after 90 s" : "connection error"}: ${String(error)}`,
+        timedOut ? 504 : 502,
+        timedOut ? "The food scanner took too long. Please try again." : "Couldn't reach the food scanner. Check your connection and try again.",
+      );
     }
   }
+
+  /**
+   * One automatic retry for brief failures (dropped connection, 500/502/503 "overloaded"),
+   * which the free tier sees from time to time. Timeouts are not retried, so a user never waits twice.
+   */
+  private async call(model: string, input: AnalyzeInput, withSchema: boolean): Promise<{ status: number; data: GeminiResponse }> {
+    try {
+      const first = await this.callOnce(model, input, withSchema);
+      if (![500, 502, 503].includes(first.status)) return first;
+      console.warn(`[ai] Gemini ${first.status} (${first.data.error?.message ?? "no message"}), retrying once`);
+    } catch (error) {
+      if (!(error instanceof AnalysisError) || error.status === 504) throw error;
+      console.warn(`[ai] ${error.message}, retrying once`);
+    }
+    await new Promise((r) => setTimeout(r, this.retryDelayMs));
+    return this.callOnce(model, input, withSchema);
+  }
+
+  /** Pause before the retry; tests set it to 0. */
+  retryDelayMs = 1500;
 
   async analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     let result: { status: number; data: GeminiResponse } | null = null;

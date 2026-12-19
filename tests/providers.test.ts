@@ -72,7 +72,7 @@ test("gemini: maps errors to friendly messages", async () => {
   const cases: [{ status: number; json: unknown }, number, RegExp][] = [
     [{ status: 400, json: { error: { message: "API key not valid.", details: [{ reason: "API_KEY_INVALID" }] } } }, 503, /isn't available/],
     [{ status: 429, json: { error: { message: "quota" } } }, 503, /limit/],
-    [{ status: 500, json: {} }, 502, /problem/],
+    [{ status: 418, json: {} }, 502, /problem/],
     [{ status: 200, json: { promptFeedback: { blockReason: "SAFETY" } } }, 422, /can't analyze/],
     [ok(RESULT, { finishReason: "MAX_TOKENS" }), 502, /too complex/],
     [ok(RESULT, { finishReason: "SAFETY" }), 422, /can't analyze/],
@@ -85,7 +85,9 @@ test("gemini: maps errors to friendly messages", async () => {
   const failing = async () => {
     throw new TypeError("fetch failed");
   };
-  await assert.rejects(new GeminiAnalyzer("k", "m", failing as any).analyze({ text: "x" }), (e: any) => e.status === 502);
+  const g = new GeminiAnalyzer("k", "m", failing as any);
+  g.retryDelayMs = 0;
+  await assert.rejects(g.analyze({ text: "x" }), (e: any) => e.status === 502);
 });
 
 test("barcode: parses Open Food Facts products", () => {
@@ -263,4 +265,39 @@ test("config and scanning follow the key status", async () => {
   } finally {
     server.close();
   }
+});
+
+test("gemini: retries once after a dropped connection or a 503, not after a timeout", async () => {
+  let n = 0;
+  const flaky = async () => {
+    if (n++ === 0) throw new TypeError("fetch failed");
+    return { ok: true, status: 200, json: async () => ok(RESULT).json };
+  };
+  const a = new GeminiAnalyzer("k", "m", flaky as any);
+  a.retryDelayMs = 0;
+  assert.equal((await a.analyze({ text: "toast" })).meal_name, "Toast");
+  assert.equal(n, 2);
+
+  const f = fakeFetch([{ status: 503, json: { error: { message: "The model is overloaded." } } }, ok(RESULT)]);
+  const b = new GeminiAnalyzer("k", "m", f.impl as any);
+  b.retryDelayMs = 0;
+  assert.equal((await b.analyze({ text: "toast" })).meal_name, "Toast");
+  assert.equal(f.calls.length, 2);
+
+  const twice = fakeFetch([{ status: 503, json: {} }, { status: 503, json: {} }]);
+  const c = new GeminiAnalyzer("k", "m", twice.impl as any);
+  c.retryDelayMs = 0;
+  await assert.rejects(c.analyze({ text: "x" }), (e: any) => e.status === 502);
+
+  let calls = 0;
+  const slow = async () => {
+    calls++;
+    const e = new Error("signal timed out");
+    e.name = "TimeoutError";
+    throw e;
+  };
+  const d = new GeminiAnalyzer("k", "m", slow as any);
+  d.retryDelayMs = 0;
+  await assert.rejects(d.analyze({ text: "x" }), (e: any) => e.status === 504 && /too long/.test(e.userMessage));
+  assert.equal(calls, 1);
 });
