@@ -271,6 +271,10 @@ interface GeminiResponse {
 
 export class GeminiAnalyzer implements Analyzer {
   private models: string[];
+  /** The model the alias resolved to at startup, shown in /api/health. */
+  resolvedModel: string | null = null;
+  /** Thinking is capped to keep scans fast; switched off if a model rejects the setting. */
+  private thinkingCap = true;
   constructor(
     private apiKey: string,
     model?: string,
@@ -296,6 +300,8 @@ export class GeminiAnalyzer implements Analyzer {
       }
       if (res.status === 200) {
         this.models = [model, ...this.models.filter((m) => m !== model)];
+        const info = ((await res.json().catch(() => ({}))) ?? {}) as { name?: string; version?: string };
+        this.resolvedModel = info.name?.replace(/^models\//, "") ?? model;
         return "ready";
       }
       if (res.status === 404) continue;
@@ -325,6 +331,9 @@ export class GeminiAnalyzer implements Analyzer {
         ...(withSchema ? { responseSchema: GEMINI_SCHEMA } : {}),
         maxOutputTokens: 8192,
         temperature: 0.2,
+        // Long thinking made scans take 50-90 s on the free tier. A small budget keeps
+        // them fast; nutrition estimates gain little from long reasoning.
+        ...(this.thinkingCap ? { thinkingConfig: { thinkingBudget: 512 } } : {}),
       },
     };
   }
@@ -372,6 +381,11 @@ export class GeminiAnalyzer implements Analyzer {
     let result: { status: number; data: GeminiResponse } | null = null;
     for (const model of this.models) {
       result = await this.call(model, input, true);
+      if (result.status === 400 && this.thinkingCap && /thinking/i.test(result.data.error?.message ?? "")) {
+        console.warn(`[ai] ${model} rejected the thinking budget; sending requests without it`);
+        this.thinkingCap = false;
+        result = await this.call(model, input, true);
+      }
       // Some models reject parts of a response schema: retry once with the schema in the prompt.
       const keyProblem = result.data.error?.details?.some((d) => d.reason === "API_KEY_INVALID");
       if (result.status === 400 && !keyProblem && /schema/i.test(result.data.error?.message ?? "")) {

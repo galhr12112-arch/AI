@@ -301,3 +301,20 @@ test("gemini: retries once after a dropped connection or a 503, not after a time
   await assert.rejects(d.analyze({ text: "x" }), (e: any) => e.status === 504 && /too long/.test(e.userMessage));
   assert.equal(calls, 1);
 });
+
+test("gemini: caps thinking, drops the cap if a model rejects it, reports the resolved model", async () => {
+  const f = fakeFetch([
+    { status: 200, json: { name: "models/gemini-9-flash" } },
+    { status: 400, json: { error: { message: "Thinking budget is not supported for this model." } } },
+    ok(RESULT),
+    ok(RESULT),
+  ]);
+  const a = new GeminiAnalyzer("k", undefined, f.impl as any);
+  assert.equal(await a.verify(), "ready");
+  assert.equal(a.resolvedModel, "gemini-9-flash");
+  await a.analyze({ text: "toast" });
+  assert.deepEqual(f.calls[1].body.generationConfig.thinkingConfig, { thinkingBudget: 512 });
+  assert.equal(f.calls[2].body.generationConfig.thinkingConfig, undefined);
+  await a.analyze({ text: "toast" });
+  assert.equal(f.calls[3].body.generationConfig.thinkingConfig, undefined);
+});

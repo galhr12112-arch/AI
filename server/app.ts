@@ -44,6 +44,8 @@ export interface AppOptions {
   barcode?: BarcodeLookup;
   /** Result of the startup key check. Without it the key is assumed to work. */
   aiStatus?: () => AiStatus;
+  /** The AI model in use, for /api/health. */
+  aiModel?: () => string | null;
   /** Deployed commit, shown in Settings to spot stale deploys. */
   version?: string;
   billing: Billing | null;
@@ -232,7 +234,7 @@ export function createApp(opts: AppOptions) {
   const aiState = (): AiStatus | "missing_key" => (opts.analyzer ? (opts.aiStatus?.() ?? "ready") : "missing_key");
   const aiOn = () => !!opts.analyzer && aiState() !== "key_rejected";
 
-  app.get("/api/health", (_req, res) => res.json({ ok: true, version: opts.version ?? "dev", ai: aiState(), aiProvider: opts.analyzer ? (opts.aiProvider ?? "claude") : null }));
+  app.get("/api/health", (_req, res) => res.json({ ok: true, version: opts.version ?? "dev", ai: aiState(), aiProvider: opts.analyzer ? (opts.aiProvider ?? "claude") : null, aiModel: opts.aiModel?.() ?? null }));
 
   app.get("/api/config", (_req, res) =>
     res.json({

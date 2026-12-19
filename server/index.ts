@@ -77,6 +77,7 @@ const app = createApp({
   barcode,
   version,
   aiStatus: () => aiStatus,
+  aiModel: () => (analyzer instanceof GeminiAnalyzer ? analyzer.resolvedModel : aiProvider === "claude" ? (env.AI_MODEL ?? "claude-opus-5-5") : null),
   db,
   analyzer,
   aiProvider,
