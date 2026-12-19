@@ -280,9 +280,10 @@ export class GeminiAnalyzer implements Analyzer {
     model?: string,
     private fetchImpl: FetchLike = fetch as unknown as FetchLike,
   ) {
-    // "gemini-flash-latest" follows Google's current Flash model; the pinned
-    // name is a fallback if the alias is ever unavailable for a key.
-    this.models = model ? [model] : ["gemini-flash-latest", "gemini-2.5-flash"];
+    // Flash-Lite first: on the free tier the full Flash model took 25-90 s per scan
+    // and has a smaller daily quota. The "-latest" aliases follow Google's current
+    // models; verify() picks the first one this key can use. GEMINI_MODEL overrides.
+    this.models = model ? [model] : ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
   }
 
   /** Checks the key and picks the first model this key can use. */

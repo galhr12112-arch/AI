@@ -47,7 +47,7 @@ test("gemini: sends image, key header and schema; ignores thought parts; normali
   assert.equal(r.items[0].kcal, 81);
   assert.equal(r.items[0].protein_g, 3);
   const c = f.calls[0];
-  assert.match(c.url, /models\/gemini-flash-latest:generateContent$/);
+  assert.match(c.url, /models\/gemini-flash-lite-latest:generateContent$/);
   assert.equal(c.headers["x-goog-api-key"], "key-123");
   assert.deepEqual(c.body.contents[0].parts[0], { inlineData: { mimeType: "image/jpeg", data: "AAAA" } });
   assert.match(c.body.contents[0].parts[1].text, /with butter/);
@@ -63,7 +63,7 @@ test("gemini: falls back to the pinned model on 404 and retries without schema o
   ]);
   const r = await new GeminiAnalyzer("k", undefined, f.impl as any).analyze({ text: "toast" });
   assert.equal(r.meal_name, "Toast");
-  assert.match(f.calls[1].url, /gemini-2\.5-flash/);
+  assert.match(f.calls[1].url, /gemini-2\.5-flash-lite:/);
   assert.equal(f.calls[2].body.generationConfig.responseSchema, undefined);
   assert.match(f.calls[2].body.systemInstruction.parts[0].text, /JSON Schema/);
 });
@@ -207,11 +207,11 @@ test("chooseAi forgives common key setup mistakes", () => {
 });
 
 test("gemini verify: picks the first available model, detects rejected keys", async () => {
-  const f = fakeFetch([{ status: 404, json: {} }, { status: 200, json: { name: "models/gemini-2.5-flash" } }, ok(RESULT)]);
+  const f = fakeFetch([{ status: 404, json: {} }, { status: 200, json: { name: "models/gemini-2.5-flash-lite" } }, ok(RESULT)]);
   const a = new GeminiAnalyzer("k", undefined, f.impl as any);
   assert.equal(await a.verify(), "ready");
   await a.analyze({ text: "toast" });
-  assert.match(f.calls[2].url, /gemini-2\.5-flash:generateContent/);
+  assert.match(f.calls[2].url, /gemini-2\.5-flash-lite:generateContent/);
   assert.equal(f.calls[0].body, null);
 
   const bad = fakeFetch([{ status: 400, json: { error: { message: "API key not valid.", details: [{ reason: "API_KEY_INVALID" }] } } }]);
