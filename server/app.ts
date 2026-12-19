@@ -33,7 +33,7 @@ import {
 } from "./nutrition.js";
 import { searchFoods } from "./foods.js";
 import { BarcodeError, BarcodeLookup } from "./barcode.js";
-import { AnalysisError, type Analyzer, type AnalysisResult } from "./ai.js";
+import { AnalysisError, type Analyzer, type AnalysisResult, type AiStatus } from "./ai.js";
 import { Billing, billingSummary, isPro, type UserBillingRow } from "./billing.js";
 
 export interface AppOptions {
@@ -42,6 +42,10 @@ export interface AppOptions {
   /** Which AI service analyzes meals, shown to users in the privacy note. */
   aiProvider?: "claude" | "gemini" | null;
   barcode?: BarcodeLookup;
+  /** Result of the startup key check. Without it the key is assumed to work. */
+  aiStatus?: () => AiStatus;
+  /** Deployed commit, shown in Settings to spot stale deploys. */
+  version?: string;
   billing: Billing | null;
   freeDailyScans: number;
   secureCookies: boolean;
@@ -224,12 +228,18 @@ export function createApp(opts: AppOptions) {
 
   // ---------- public ----------
 
-  app.get("/api/health", (_req, res) => res.json({ ok: true }));
+  // "missing_key" when no AI key is set; otherwise the startup key check's result.
+  const aiState = (): AiStatus | "missing_key" => (opts.analyzer ? (opts.aiStatus?.() ?? "ready") : "missing_key");
+  const aiOn = () => !!opts.analyzer && aiState() !== "key_rejected";
+
+  app.get("/api/health", (_req, res) => res.json({ ok: true, version: opts.version ?? "dev", ai: aiState(), aiProvider: opts.analyzer ? (opts.aiProvider ?? "claude") : null }));
 
   app.get("/api/config", (_req, res) =>
     res.json({
-      aiEnabled: !!opts.analyzer,
+      aiEnabled: aiOn(),
+      aiStatus: aiState(),
       aiProvider: opts.analyzer ? (opts.aiProvider ?? "claude") : null,
+      version: opts.version ?? "dev",
       billingEnabled: !!opts.billing,
       freeDailyScans: opts.freeDailyScans,
       prices: opts.prices,
@@ -577,6 +587,7 @@ export function createApp(opts: AppOptions) {
     auth,
     wrap(async (req, res) => {
       if (!opts.analyzer) throw new HttpError(503, "The food scanner isn't configured on this server yet.", "ai_disabled");
+      if (!aiOn()) throw new HttpError(503, "The food scanner's AI key was rejected. The server owner needs to replace it.", "ai_disabled");
       const input = body(AnalyzeBody, req);
       if (!aiLimiter.take(`ai:${req.userId}`)) throw new HttpError(429, "You're scanning very fast. Wait a moment and try again.");
       const user = getUser(req.userId);

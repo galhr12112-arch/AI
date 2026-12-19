@@ -216,6 +216,14 @@ export function Settings({ onEditPlan }: { onEditPlan: () => void }) {
       <p className="fine center">
         Forkcast provides estimates for general wellness, not medical advice. Talk to a healthcare professional before major diet changes.
       </p>
+      <p className="fine center" data-testid="server-info">
+        Version {config.version} · AI scanning:{" "}
+        {config.aiStatus === "missing_key"
+          ? "off (no key)"
+          : config.aiStatus === "key_rejected"
+            ? "off (key rejected)"
+            : `${config.aiProvider === "gemini" ? "Gemini" : "Claude"}${config.aiStatus === "ready" ? ", key verified" : ""}`}
+      </p>
 
       {deleting && <DeleteAccount onClose={() => setDeleting(false)} />}
     </div>

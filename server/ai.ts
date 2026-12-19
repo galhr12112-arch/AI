@@ -109,8 +109,13 @@ export interface AnalyzeInput {
   correction?: string;
 }
 
+/** Result of checking the AI key when the server starts. */
+export type AiStatus = "ready" | "unverified" | "key_rejected";
+
 export interface Analyzer {
   analyze(input: AnalyzeInput): Promise<AnalysisResult>;
+  /** Checks that the key works, without spending a scan. */
+  verify?(): Promise<AiStatus>;
 }
 
 export class AnalysisError extends Error {
@@ -177,6 +182,16 @@ export class ClaudeAnalyzer implements Analyzer {
     this.client = client ?? new Anthropic({ timeout: 90_000, maxRetries: 2 });
   }
 
+  async verify(): Promise<AiStatus> {
+    try {
+      await this.client.models.retrieve(this.model);
+      return "ready";
+    } catch (error) {
+      if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return "key_rejected";
+      return "unverified";
+    }
+  }
+
   async analyze(input: AnalyzeInput): Promise<AnalysisResult> {
     let response: Anthropic.Beta.Messages.BetaMessage;
     try {
@@ -224,7 +239,7 @@ export class ClaudeAnalyzer implements Analyzer {
 
 // ---------- Google Gemini (free tier available) ----------
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
@@ -264,6 +279,32 @@ export class GeminiAnalyzer implements Analyzer {
     // "gemini-flash-latest" follows Google's current Flash model; the pinned
     // name is a fallback if the alias is ever unavailable for a key.
     this.models = model ? [model] : ["gemini-flash-latest", "gemini-2.5-flash"];
+  }
+
+  /** Checks the key and picks the first model this key can use. */
+  async verify(): Promise<AiStatus> {
+    for (const model of this.models) {
+      let res: Awaited<ReturnType<FetchLike>>;
+      try {
+        res = await this.fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`, {
+          method: "GET",
+          headers: { "x-goog-api-key": this.apiKey },
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch {
+        return "unverified";
+      }
+      if (res.status === 200) {
+        this.models = [model, ...this.models.filter((m) => m !== model)];
+        return "ready";
+      }
+      if (res.status === 404) continue;
+      const data = ((await res.json().catch(() => ({}))) ?? {}) as GeminiResponse;
+      const keyProblem = data.error?.details?.some((d) => d.reason === "API_KEY_INVALID") || /api key/i.test(data.error?.message ?? "");
+      if (keyProblem || res.status === 401 || res.status === 403) return "key_rejected";
+      return "unverified";
+    }
+    return "unverified";
   }
 
   private body(input: AnalyzeInput, withSchema: boolean) {

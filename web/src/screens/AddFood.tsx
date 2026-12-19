@@ -100,10 +100,25 @@ export function AddFood({ date, meal: initialMeal, onClose, onLogged }: { date: 
 }
 
 function AiOffNotice() {
+  const { config } = useApp();
+  const key = config.aiProvider === "claude" ? "ANTHROPIC_API_KEY" : "GEMINI_API_KEY";
   return (
-    <p className="notice">
-      <Icon name="info" size={18} /> Meal photo scanning isn't switched on for this server yet. Barcode scanning, search and quick add work normally.
-    </p>
+    <div className="notice" role="status">
+      <Icon name="info" size={18} />
+      <div>
+        {config.aiStatus === "key_rejected" ? (
+          <>
+            <b>Meal photo scanning is off: the server's AI key was rejected.</b> The server owner needs to replace <code>{key}</code> with a valid key.
+          </>
+        ) : (
+          <>
+            <b>Meal photo scanning needs an AI key on the server.</b> The server owner adds a free <code>GEMINI_API_KEY</code> (from aistudio.google.com/apikey) in the
+            host's environment settings, then redeploys.
+          </>
+        )}{" "}
+        Barcode scanning, search and quick add work now.
+      </div>
+    </div>
   );
 }
 

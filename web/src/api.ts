@@ -188,6 +188,8 @@ export interface ProgressData {
 export interface AppConfig {
   aiEnabled: boolean;
   aiProvider: "claude" | "gemini" | null;
+  aiStatus: "ready" | "unverified" | "key_rejected" | "missing_key";
+  version: string;
   billingEnabled: boolean;
   freeDailyScans: number;
   prices: { monthly: string; yearly: string; trialDays: number };

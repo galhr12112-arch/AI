@@ -182,3 +182,85 @@ test("barcode API route requires auth and returns food or 404", async () => {
     server.close();
   }
 });
+
+import { chooseAi } from "../server/aiConfig.js";
+
+test("chooseAi forgives common key setup mistakes", () => {
+  assert.deepEqual(chooseAi({}).provider, null);
+  assert.deepEqual(chooseAi({ GEMINI_API_KEY: "   " }).provider, null);
+  const g = chooseAi({ GEMINI_API_KEY: '  "AIzaSyTest"\n' });
+  assert.equal(g.provider, "gemini");
+  assert.equal(g.key, "AIzaSyTest");
+  assert.equal(chooseAi({ GOOGLE_API_KEY: "AIzaX" }).key, "AIzaX");
+  const misplaced = chooseAi({ ANTHROPIC_API_KEY: "AQ.Abc123" });
+  assert.equal(misplaced.provider, "gemini");
+  assert.equal(misplaced.key, "AQ.Abc123");
+  assert.match(misplaced.warnings[0], /Google key/);
+  const swapped = chooseAi({ GEMINI_API_KEY: "sk-ant-api03-x" });
+  assert.equal(swapped.provider, "claude");
+  assert.equal(swapped.key, "sk-ant-api03-x");
+  const both = chooseAi({ ANTHROPIC_API_KEY: "sk-ant-1", GEMINI_API_KEY: "AIza2" });
+  assert.equal(both.provider, "claude");
+  assert.equal(chooseAi({ ANTHROPIC_PROFILE: "work" }).provider, "claude");
+});
+
+test("gemini verify: picks the first available model, detects rejected keys", async () => {
+  const f = fakeFetch([{ status: 404, json: {} }, { status: 200, json: { name: "models/gemini-2.5-flash" } }, ok(RESULT)]);
+  const a = new GeminiAnalyzer("k", undefined, f.impl as any);
+  assert.equal(await a.verify(), "ready");
+  await a.analyze({ text: "toast" });
+  assert.match(f.calls[2].url, /gemini-2\.5-flash:generateContent/);
+  assert.equal(f.calls[0].body, null);
+
+  const bad = fakeFetch([{ status: 400, json: { error: { message: "API key not valid.", details: [{ reason: "API_KEY_INVALID" }] } } }]);
+  assert.equal(await new GeminiAnalyzer("k", undefined, bad.impl as any).verify(), "key_rejected");
+  const down = async () => {
+    throw new TypeError("fetch failed");
+  };
+  assert.equal(await new GeminiAnalyzer("k", undefined, down as any).verify(), "unverified");
+});
+
+test("config and scanning follow the key status", async () => {
+  let status: "ready" | "unverified" | "key_rejected" = "ready";
+  const app = createApp({
+    db: openDb(":memory:"),
+    analyzer: new GeminiAnalyzer("k", "m", (async () => ({ ok: true, status: 200, json: async () => ok(RESULT).json })) as any),
+    aiProvider: "gemini",
+    aiStatus: () => status,
+    version: "abc1234",
+    billing: null,
+    freeDailyScans: 2,
+    secureCookies: false,
+    authAttemptsPer15Min: 1000,
+    prices: { monthly: "$7.99", yearly: "$39.99", trialDays: 7 },
+  });
+  const server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    let cfg = await (await fetch(`${base}/api/config`)).json();
+    assert.deepEqual([cfg.aiEnabled, cfg.aiStatus, cfg.aiProvider, cfg.version], [true, "ready", "gemini", "abc1234"]);
+    const s = await fetch(`${base}/api/auth/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forkcast": "1" },
+      body: JSON.stringify({ email: "s@example.com", password: "correct horse 1" }),
+    });
+    const cookie = s.headers.get("set-cookie")!.split(";")[0];
+    const scan = () =>
+      fetch(`${base}/api/ai/analyze`, { method: "POST", headers: { "content-type": "application/json", "x-forkcast": "1", cookie }, body: JSON.stringify({ text: "toast" }) });
+    const r1 = await scan();
+    assert.equal(r1.status, 200);
+    assert.equal((await r1.json()).result.meal_name, "Toast");
+
+    status = "key_rejected";
+    cfg = await (await fetch(`${base}/api/config`)).json();
+    assert.deepEqual([cfg.aiEnabled, cfg.aiStatus], [false, "key_rejected"]);
+    const r2 = await scan();
+    assert.equal(r2.status, 503);
+    assert.match((await r2.json()).error, /rejected/);
+    const health = await (await fetch(`${base}/api/health`)).json();
+    assert.deepEqual([health.version, health.ai], ["abc1234", "key_rejected"]);
+  } finally {
+    server.close();
+  }
+});
