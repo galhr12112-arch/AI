@@ -7,13 +7,13 @@ export const logo = html`<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5
 export const json = (o: unknown) => raw(JSON.stringify(o).replace(/</g, '\\u003c'));
 export const signupOpen = () => !config.production || (integrations.mail && integrations.entity);
 
-interface Page { title: string; desc?: string; path?: string; lang?: 'he' | 'en'; ld?: unknown; noindex?: boolean; chat?: boolean }
+interface Page { title: string; desc?: string; path?: string; lang?: 'he' | 'en'; ld?: unknown; noindex?: boolean; chat?: boolean; refresh?: string }
 export function shell(p: Page, body: H) {
   const lang = p.lang ?? 'he', url = config.appUrl + (p.path ?? '');
   return html`<!doctype html><html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${p.title}</title>
-${p.desc ? html`<meta name="description" content="${p.desc}"><meta property="og:description" content="${p.desc}">` : ''}${p.noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="canonical" href="${url}"><meta property="og:url" content="${url}">`}
+${p.refresh ? html`<meta http-equiv="refresh" content="0;url=${p.refresh}">` : ''}${p.desc ? html`<meta name="description" content="${p.desc}"><meta property="og:description" content="${p.desc}">` : ''}${p.noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="canonical" href="${url}"><meta property="og:url" content="${url}">`}
 <meta property="og:title" content="${p.title}"><meta property="og:type" content="website"><meta property="og:image" content="${config.appUrl}/og.png"><meta property="og:locale" content="${lang === 'he' ? 'he_IL' : 'en_US'}"><meta name="theme-color" content="#2b3fd1">
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/ibm-plex-sans-hebrew-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=1"><script src="/app.js?v=1" defer></script>
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/ibm-plex-sans-hebrew-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=2"><script src="/app.js?v=1" defer></script>
 ${p.ld ? html`<script type="application/ld+json">${json(p.ld)}</script>` : ''}</head><body>${body}${p.chat === false ? '' : chat(lang)}</body></html>`;
 }
 const chat = (lang: string) => { const he = lang === 'he'; return html`<div class="help noprint"><button class="btn" id="chat-open" type="button">${he ? 'שאלה?' : 'Questions?'}</button></div>

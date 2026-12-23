@@ -2,6 +2,9 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://betokef:betokef@127.0.0.1:5432/betokef_test';
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('Tests erase the database; its name must contain "test"');
+// Each test file gets its own schema, so files can run at the same time.
+const schema = `t_${process.argv[1]!.split('/').pop()!.split('.')[0]}`;
+process.env.DATABASE_URL += `?options=-c%20search_path%3D${schema}`;
 Object.assign(process.env, { APP_URL: 'http://localhost:8080', ADMIN_EMAIL: 'admin@example.test', BUSINESS_VAT_RATE: '18', CARDCOM_TERMINAL: '1000', CARDCOM_API_NAME: 'test', CARDCOM_BIT: '1', BANK_NAME: 'בנק', BANK_BRANCH: '1', BANK_ACCOUNT: '123', BANK_ACCOUNT_HOLDER: 'בדיקה', BANK_INGEST_TOKEN: 'ingest-token-ingest-token', ANTHROPIC_API_KEY: 'test', AI_MODEL: 'stub-model', SMTP_URL: '' });
 
 /** Stand-in for the card processor. Records every call; the test decides what it answers. */
@@ -26,7 +29,7 @@ export const billing = await import('../src/services/billing.ts');
 export const sup = await import('../src/services/suppliers.ts');
 export const ai = await import('../src/services/ai.ts');
 export const { buildApp } = await import('../src/server.ts');
-await db.pool.query('drop schema public cascade; create schema public'); await db.migrate(); ops.registerJobs();
+await db.pool.query(`drop schema if exists ${schema} cascade; create schema ${schema}`); await db.migrate(); ops.registerJobs();
 export const sent: any[] = [];
 mail.setTransport({ sendMail: async (m: any) => { sent.push(m); return {}; } } as any);
 export const app = buildApp();

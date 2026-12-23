@@ -38,13 +38,14 @@ export const sameOrigin: MiddlewareHandler = async (c, next) => {
 export const headers: MiddlewareHandler = async (c, next) => {
   await next();
   const h = c.res.headers;
-  if (!h.has('content-security-policy')) h.set('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://secure.cardcom.solutions");
+  if (!h.has('content-security-policy')) h.set('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   h.set('x-content-type-options', 'nosniff'); h.set('referrer-policy', 'strict-origin-when-cross-origin'); h.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
   if (!h.has('x-frame-options')) h.set('x-frame-options', 'DENY');
   if (config.production) h.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
   if (!h.has('cache-control')) h.set('cache-control', 'private, no-store');
 };
-export const ip = (c: Context) => (config.trustProxy && c.req.header('x-forwarded-for')?.split(',')[0]?.trim()) || (c.env as any)?.incoming?.socket?.remoteAddress || 'local';
+/** The first X-Forwarded-For entry can be forged by the client, so only the value added by the nearest proxy is used. */
+export const ip = (c: Context) => (config.trustProxy && (c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim())) || (c.env as any)?.incoming?.socket?.remoteAddress || 'local';
 
 /** Cookieless analytics: a visitor id that cannot be linked across days. */
 export const visitorOf = (c: Context) => sha256(`${ip(c)}|${c.req.header('user-agent')}|${today()}|${config.secret}`).slice(0, 16);

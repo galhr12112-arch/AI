@@ -1,0 +1,36 @@
+# Render Blueprint for Betokef. In Render: New > Blueprint > this repository, blueprint path "betokef/render.yaml".
+# Creates paid resources. Secrets are entered in the dashboard (sync: false).
+databases:
+  - name: betokef-db
+    region: frankfurt
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    ipAllowList: []
+services:
+  - type: web
+    name: betokef
+    runtime: node
+    region: frankfurt
+    plan: starter
+    rootDir: betokef
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.ts
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    numInstances: 1
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: 22.24.0 }
+      - { key: APP_SECRET, generateValue: true }
+      - { key: DATABASE_URL, fromDatabase: { name: betokef-db, property: connectionString } }
+      - { key: ADMIN_EMAIL, sync: false }
+      - { key: BUSINESS_LEGAL_NAME, sync: false }
+      - { key: BUSINESS_TAX_ID, sync: false }
+      - { key: BUSINESS_ADDRESS, sync: false }
+      - { key: BUSINESS_EMAIL, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: AI_MODEL, sync: false }
+      - { key: CARDCOM_TERMINAL, sync: false }
+      - { key: CARDCOM_API_NAME, sync: false }

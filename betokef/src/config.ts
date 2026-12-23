@@ -1,7 +1,7 @@
 /** All runtime configuration. Optional integrations are off until configured, and the app says so instead of faking them. */
 const env = process.env;
 const str = (k: string, d = '') => (env[k] ?? d).trim();
-const num = (k: string, d: number) => { const v = Number(str(k, String(d))); return Number.isFinite(v) ? v : d; };
+const num = (k: string, d: number) => { const v = Number(str(k) || d); return Number.isFinite(v) ? v : d; };
 const bool = (k: string, d = false) => (str(k) ? ['1', 'true', 'yes'].includes(str(k).toLowerCase()) : d);
 
 const production = env.NODE_ENV === 'production';
