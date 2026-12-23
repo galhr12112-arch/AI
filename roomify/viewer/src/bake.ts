@@ -39,6 +39,7 @@ void main(){
   if (nl <= 0.0) discard;
   vec4 q = uMat * vec4(p, 1.0); vec3 s = q.xyz / q.w * 0.5 + 0.5;
   if (q.w <= 0.0 || s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) discard;
+  if (uType == 1) { vec2 m = smoothstep(0.0, 0.14, min(s.xy, 1.0 - s.xy)); e *= m.x * m.y; } // no hard edge where the view of a bounce ends
   // Each sample stands for light from a patch, so its shadow edge is soft.
   float open = 0.0, lean = min(sqrt(1.0 - min(nl * nl, 1.0)) / nl, 8.0), t = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832 + uTurn; // turned every round, or the grain would never average out
   for (int i = 0; i < 4; i++) {
@@ -138,8 +139,8 @@ export class Baker {
       const at = h.point.clone().addScaledVector(h.normal, 0.02), up = Math.abs(h.normal.y) > 0.9 ? this.tmp.set(1, 0, 0) : this.tmp.set(0, 1, 0);
       this.persp.fov = 150; this.persp.aspect = 1; this.persp.near = 0.03; this.persp.far = s.radius * 2.5; this.persp.updateProjectionMatrix(); this.persp.up.copy(up); this.persp.position.copy(at); this.persp.lookAt(at.clone().add(h.normal));
       this.uniforms.uNear.value = this.persp.near; this.uniforms.uFar.value = this.persp.far;
-      // Intensity of a matt surface is flux / pi times the cosine. The view cone holds 93% of it.
-      this.light(s, 1, at, h.normal, f.clone().multiplyScalar(tail / Math.PI / 0.93), this.persp);
+      // Intensity of a matt surface is flux / pi times the cosine. The view cone holds about 92% of it.
+      this.light(s, 1, at, h.normal, f.clone().multiplyScalar(tail / Math.PI / 0.92), this.persp);
       o.copy(at); d.copy(this.around(h.normal, Math.sqrt(1 - this.rnd((k + b * 2) % 12)), this.rnd((k + 1 + b * 2) % 12) * 6.2832));
     }
   }

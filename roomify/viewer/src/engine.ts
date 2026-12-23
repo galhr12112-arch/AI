@@ -132,7 +132,7 @@ export class Engine {
     for (const [id] of this.pieces) if (!d.items.some((i) => i.id === id)) { this.drop(id); changed = true; }
     for (const i of d.items) {
       const p = this.pieces.get(i.id), parts = models.get(i.model); if (!parts) continue;
-      if (p && p.item.model === i.model && p.item.img === i.img) { if (!sameItem(p.item, i)) { p.item = i; this.place(p); this.paint(p); changed = true; } }
+      if (p && p.item.model === i.model && p.item.img === i.img) { if (!sameItem(p.item, i) || (shell && p.wall)) { p.item = i; this.place(p); this.paint(p); changed = true; } }
       else { if (p) this.drop(i.id); this.add(i, parts); changed = true; }
     }
     if (first || home || !prev) { this.spot = null; this.goHome(true); }
@@ -190,9 +190,11 @@ export class Engine {
   private drop(id: string) { const p = this.pieces.get(id); if (!p) return; p.slots.forEach(([a]) => this.give(a)); p.group.removeFromParent(); this.casters.remove(p.shade); this.dots.remove(p.dots); p.mats.forEach((m) => m.dispose()); this.pieces.delete(id); }
 
   private place(p: Piece) {
-    const i = p.item, kind = modelById(i.model)!.kind;
-    for (const g of [p.group, p.shade, p.dots]) { g.position.set(i.x, i.y, i.z); g.rotation.set(0, i.rot, 0); g.scale.fromArray(i.scale ?? [1, 1, 1]); g.updateMatrixWorld(true); }
-    p.wall = mount(kind) === "wall" ? wallOf(i) : undefined; (p.wall ? this.walls.get(p.wall)! : this.scene).add(p.group);
+    const i = p.item, kind = modelById(i.model)!.kind, w = mount(kind) === "wall" ? wallOf(i) : undefined, d = this.design;
+    // Pictures hang in front of wood slats, not between them.
+    const out = w && (d?.accent?.wall === w ? d.accent.finish : d?.wall.finish) === "slats" ? 0.034 : 0;
+    for (const g of [p.group, p.shade, p.dots]) { g.position.set(i.x + out * Math.sin(i.rot), i.y, i.z + out * Math.cos(i.rot)); g.rotation.set(0, i.rot, 0); g.scale.fromArray(i.scale ?? [1, 1, 1]); g.updateMatrixWorld(true); }
+    p.wall = w; (p.wall ? this.walls.get(p.wall)! : this.scene).add(p.group);
     if (isLamp(kind)) this.lamp(p, kind);
     this.r.shadowMap.needsUpdate = true;
   }
