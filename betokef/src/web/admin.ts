@@ -67,7 +67,7 @@ admin.get('/launch', async (c) => {
     ['כתובת אתר מאובטחת', config.appUrl.startsWith('https://'), 'APP_URL'],
     ['פרטי הישות המשפטית', integrations.entity, 'BUSINESS_LEGAL_NAME, BUSINESS_TAX_ID, BUSINESS_EMAIL'],
     ['תנאי השימוש ומדיניות הפרטיות נבדקו על ידי עורך דין', config.business.legalReviewed, 'LEGAL_REVIEWED'],
-    ['שליחת מייל מוגדרת', integrations.mail, 'SMTP_URL, MAIL_FROM'],
+    ['שליחת מייל מוגדרת', integrations.mail, 'BREVO_API_KEY או SMTP_URL, וגם MAIL_FROM'],
     ['מייל אחד לפחות נשלח בפועל', await has(`select 1 from emails where status='sent' limit 1`), 'נבדק לפי רישום השליחה'],
     ['קריאת מסמכים אוטומטית מוגדרת', integrations.ai, 'ANTHROPIC_API_KEY, AI_MODEL'],
     ['מסמך אחד לפחות נקרא ואומת אוטומטית', await has(`select 1 from documents where extraction_source='ai' and status='checked' limit 1`), 'נבדק לפי רישום המסמכים'],

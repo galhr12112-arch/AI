@@ -29,6 +29,21 @@ export async function sendInvite(orgId: string, orgName: string, email: string) 
   await queueMail({ kind: 'invite', orgId, to: email, subject: `הזמנה לחשבון של ${orgName} בבתוקף`, heading: `הוזמנתם לחשבון של ${orgName}`, lines: ['בתוקף היא מערכת לבקרת מסמכי ספקים. ההזמנה בתוקף ל-7 ימים.'], cta: { label: 'קבלת ההזמנה', url: `${config.appUrl}/invite/${t}` } });
 }
 
+const createAccount = (v: { company: string; tax_id: string; name: string; email: string; plan: string; ref: string }, hash: string, news = false) => tx(async (q) => {
+  const o = (await one<{ id: string }>('insert into orgs(name,tax_id,billing_email,holder_names,plan,trial_ends,source) values($1,$2,$3,$4,$5,$6,$7) returning id', [v.company, v.tax_id || null, v.email, [v.company], v.plan, addDays(today(), TRIAL_DAYS), v.ref || null], q))!;
+  const user = (await one<{ id: string }>(`insert into users(org_id,email,name,pw_hash,marketing_consent_at) values($1,$2,$3,$4,case when $5 then now() end) returning id`, [o.id, v.email, v.name, hash, news], q))!;
+  for (const [k, t] of Object.entries(TEMPLATES)) await run('insert into profiles(org_id,name,spec,is_default) values($1,$2,$3,$4)', [o.id, t.name, JSON.stringify(t.spec), k === 'services'], q);
+  return { id: user.id, org: o.id };
+});
+/** The operator's own account, so /admin works before public signup or e-mail is open. Whoever sets the server's environment already controls the server, so the address counts as verified. Never touches an existing account. */
+export async function ensureAdmin() {
+  const email = config.adminEmail, pw = config.adminPassword;
+  if (!email || !pw || (await one('select 1 from users where email=$1', [email]))) return;
+  if (!isEmail(email) || !pwOk(pw)) { console.error('ADMIN_EMAIL or ADMIN_PASSWORD (at least 10 characters) is not valid; no admin account was created'); return; }
+  const u = await createAccount({ company: config.business.legalName || 'בתוקף', tax_id: '', name: 'מנהל המערכת', email, plan: 'pro', ref: 'operator' }, await hashPassword(pw));
+  await run('update users set verified_at=now() where id=$1', [u.id]); await audit(u.org, 'system', 'admin_created');
+}
+
 const signupForm = (c: C, v: Record<string, string> = {}, e?: string) => page(c, `${TRIAL_DAYS} ימי ניסיון`, html`${err(e)}<p>בלי פרטי תשלום. בסוף הניסיון אין חיוב אוטומטי.</p><form method="post" action="/signup"><input type="hidden" name="plan" value="${v.plan ?? c.req.query('plan') ?? 'business'}"><input type="hidden" name="ref" value="${v.ref ?? c.req.query('ref') ?? ''}">
 <div class="field"><label for="company">שם החברה</label><input id="company" name="company" required maxlength="120" autocomplete="organization" value="${v.company ?? ''}"><p class="hint">כפי שהוא צריך להופיע כמבקש האישור באישורי הביטוח.</p></div>
 <div class="field"><label for="tax_id">מספר חברה או עוסק (לא חובה)</label><input class="ltr" id="tax_id" name="tax_id" inputmode="numeric" maxlength="9" value="${v.tax_id ?? ''}"></div>
@@ -56,12 +71,7 @@ auth.post('/signup', async (c) => {
   if (!val(f, 'terms')) return signupForm(c, v, 'צריך לאשר את תנאי השימוש.');
   if (await one('select 1 from users where email=$1', [v.email])) return signupForm(c, v, 'הכתובת כבר רשומה. אפשר להיכנס או לאפס סיסמה.');
   const hash = await hashPassword(pw);
-  const u = await tx(async (q) => {
-    const o = (await one<{ id: string }>('insert into orgs(name,tax_id,billing_email,holder_names,plan,trial_ends,source) values($1,$2,$3,$4,$5,$6,$7) returning id', [v.company, v.tax_id || null, v.email, [v.company], v.plan, addDays(today(), TRIAL_DAYS), v.ref || null], q))!;
-    const user = (await one<{ id: string }>(`insert into users(org_id,email,name,pw_hash,marketing_consent_at) values($1,$2,$3,$4,case when $5 then now() end) returning id`, [o.id, v.email, v.name, hash, Boolean(val(f, 'news'))], q))!;
-    for (const [k, t] of Object.entries(TEMPLATES)) await run('insert into profiles(org_id,name,spec,is_default) values($1,$2,$3,$4)', [o.id, t.name, JSON.stringify(t.spec), k === 'services'], q);
-    return { id: user.id, org: o.id };
-  });
+  const u = await createAccount(v, hash, Boolean(val(f, 'news')));
   await sendVerify(u.id, v.email, u.org); await audit(u.org, 'user', 'signup', undefined, undefined, u.id); await login(c, u.id); await track(c, 'signup', { plan: v.plan });
   return c.redirect('/app');
 });

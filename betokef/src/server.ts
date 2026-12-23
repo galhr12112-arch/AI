@@ -10,7 +10,7 @@ import { registerJobs, schedule } from './services/ops.ts';
 import { startWorker, stopWorker } from './services/queue.ts';
 import { admin } from './web/admin.ts';
 import { appRoutes } from './web/app.ts';
-import { auth } from './web/auth.ts';
+import { auth, ensureAdmin } from './web/auth.ts';
 import { headers, sameOrigin, session, type Env } from './web/http.ts';
 import { html, site } from './web/layout.ts';
 import { marketing } from './web/marketing.ts';
@@ -20,6 +20,8 @@ import { healthz, hooks, support } from './web/support-routes.ts';
 export function buildApp() {
   const app = new Hono<Env>();
   app.use('*', headers);
+  // Liveness for the host's frequent probe: no database, so an idle database can sleep. /healthz is the full check.
+  app.get('/livez', (c) => c.text('ok'));
   app.get('/healthz', healthz);
   const files = serveStatic({ root: './public', onFound: (path, c) => { c.header('cache-control', /woff2$/.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'); } });
   for (const p of ['/app.css', '/app.js', '/icon.svg', '/og.png', '/fonts/*']) app.get(p, files);
@@ -42,7 +44,7 @@ export function buildApp() {
 }
 
 if (import.meta.main) {
-  assertConfig(); await migrate(); registerJobs();
+  assertConfig(); await migrate(); await ensureAdmin(); registerJobs();
   const server = serve({ fetch: buildApp().fetch, port: config.port }, (i) => console.log(`betokef listening on ${i.port}`));
   if (config.runWorker) startWorker(() => schedule());
   let closing = false;

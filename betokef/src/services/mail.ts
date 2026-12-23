@@ -7,6 +7,13 @@ import { enqueue } from './queue.ts';
 let transport: Transporter | null = null;
 export const setTransport = (t: Transporter | null) => { transport = t; };
 const mailer = () => (transport ??= nodemailer.createTransport(config.mail.smtpUrl));
+interface Outgoing { fromName: string; address: string; to: string; replyTo?: string; subject: string; html: string; text: string; headers: Record<string, string> }
+async function send(m: Outgoing) {
+  if (transport || !config.mail.brevoKey) { await mailer().sendMail({ from: { name: m.fromName, address: m.address }, to: m.to, replyTo: m.replyTo, subject: m.subject, html: m.html, text: m.text, headers: m.headers }); return; }
+  const r = await fetch(`${config.mail.brevoUrl}/v3/smtp/email`, { method: 'POST', headers: { 'api-key': config.mail.brevoKey, 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify({ sender: { name: m.fromName, email: m.address }, to: [{ email: m.to }], ...(m.replyTo ? { replyTo: { email: m.replyTo } } : {}), subject: m.subject, htmlContent: m.html, textContent: m.text, headers: m.headers }) });
+  if (!r.ok) throw new Error(`Brevo HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+}
 export const mailReady = () => Boolean(transport) || integrations.mail;
 
 export interface Mail { to: string; subject: string; heading: string; lines: string[]; list?: { title: string; items: string[] }; cta?: { label: string; url: string }; after?: string[]; kind: string; orgId?: string | null; supplierId?: string | null; replyTo?: string; fromName?: string; dedupe?: string; footer?: string }
@@ -38,10 +45,10 @@ export async function queueMail(m: Mail, q: Q = pool): Promise<boolean> {
 export async function deliver(id: number) {
   const e = await one('select * from emails where id=$1', [id]);
   if (!e || e.status === 'sent') return;
-  if (!mailReady()) { await run(`update emails set status='not_sent', error='SMTP is not configured' where id=$1`, [id]); return; }
+  if (!mailReady()) { await run(`update emails set status='not_sent', error='E-mail is not configured' where id=$1`, [id]); return; }
   const address = config.mail.from.match(/<([^>]+)>/)?.[1] ?? config.mail.from;
   try {
-    await mailer().sendMail({ from: e.from_name ? { name: e.from_name, address } : config.mail.from, to: e.to_addr, replyTo: e.reply_to ?? undefined, subject: e.subject, html: e.html, text: e.text, headers: { 'X-Betokef-Id': String(e.id), 'Auto-Submitted': 'auto-generated' } });
+    await send({ fromName: e.from_name ?? (config.mail.from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] ?? 'בתוקף'), address, to: e.to_addr, replyTo: e.reply_to ?? undefined, subject: e.subject, html: e.html, text: e.text, headers: { 'X-Betokef-Id': String(e.id), 'Auto-Submitted': 'auto-generated' } });
     await run(`update emails set status='sent', sent_at=now(), error=null where id=$1`, [id]);
   } catch (err) {
     await run(`update emails set status='failed', error=$2 where id=$1`, [id, (err as Error).message.slice(0, 500)]);

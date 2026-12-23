@@ -25,4 +25,6 @@ Tests erase schemas inside a database whose name contains `test` (`TEST_DATABASE
 
 ## Limits
 
+Deploys for $0 on Render Free + Neon Free (`render.yaml`, steps in docs/LAUNCH.md).
+
 Runs as one instance: rate limits are in memory. Files are stored encrypted in PostgreSQL, so the database backup plus `APP_SECRET` is the whole backup.

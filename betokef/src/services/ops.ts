@@ -57,7 +57,7 @@ export async function health() {
   try { await pool.query('select 1'); checks.push({ name: 'database', ok: true, detail: '' }); } catch { checks.push({ name: 'database', ok: false, detail: 'unreachable' }); return { ok: false, checks }; }
   const late = Number((await one<{ n: number }>(`select count(*) n from jobs where done_at is null and failed_at is null and run_at<now()-interval '15 minutes'`))!.n);
   checks.push({ name: 'jobs', ok: late === 0, detail: `${late} late` });
-  checks.push({ name: 'worker', ok: !config.runWorker || lastTick === 0 || Date.now() - lastTick < 5 * 60_000, detail: lastTick ? new Date(lastTick).toISOString() : 'starting' });
+  checks.push({ name: 'worker', ok: !config.runWorker || lastTick === 0 || Date.now() - lastTick < 5 * 60_000 + config.workerIdleMs, detail: lastTick ? new Date(lastTick).toISOString() : 'starting' });
   return { ok: checks[0]!.ok, checks };
 }
 

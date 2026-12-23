@@ -14,7 +14,10 @@ export const config = {
   databaseSsl: bool('DATABASE_SSL'),
   secret: str('APP_SECRET') || (production ? '' : 'dev-only-secret-dev-only-secret-dev-only'),
   adminEmail: str('ADMIN_EMAIL').toLowerCase(),
+  adminPassword: str('ADMIN_PASSWORD'),
   runWorker: bool('RUN_WORKER', true),
+  // How long an idle worker leaves the database alone. Raise it on hosts that bill or cap database activity.
+  workerIdleMs: Math.max(1, num('WORKER_IDLE_SEC', 3)) * 1000,
   trustProxy: bool('TRUST_PROXY', Boolean(str('RENDER'))),
   // The operating legal entity. Shown on legal pages, invoices and e-mails.
   business: {
@@ -35,7 +38,10 @@ export const config = {
   },
   mail: {
     smtpUrl: str('SMTP_URL'),
-    from: str('MAIL_FROM', 'בתוקף <no-reply@localhost>'),
+    // HTTPS alternative for hosts that block SMTP ports.
+    brevoKey: str('BREVO_API_KEY'),
+    brevoUrl: str('BREVO_BASE_URL', 'https://api.brevo.com').replace(/\/$/, ''),
+    from: str('MAIL_FROM') || (production ? '' : 'בתוקף <no-reply@localhost>'),
   },
   cardcom: {
     terminal: num('CARDCOM_TERMINAL', 0),
@@ -54,7 +60,7 @@ export const config = {
 
 export const integrations = {
   get ai() { return config.ai.enabled; },
-  get mail() { return Boolean(config.mail.smtpUrl); },
+  get mail() { return Boolean((config.mail.smtpUrl || config.mail.brevoKey) && config.mail.from); },
   get cardcom() { return Boolean(config.cardcom.terminal && config.cardcom.apiName); },
   get bank() { return Boolean(config.bank.account && config.bank.branch && config.bank.bankName && config.bank.holder); },
   get payments() { return this.cardcom || this.bank; },
