@@ -374,6 +374,7 @@ export class Engine {
   // ---- drawing ----
   private resize() {
     const p = this.canvas.parentElement!, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return; this.size(w, h, this.scale); this.cam.aspect = w / h; if (this.photo) this.framePhoto(); else { this.fov(); this.cam.updateProjectionMatrix(); } this.touch();
+    if (this.painted) this.paintFrame(null, false); // resizing wipes the canvas: refill it before anyone sees it empty
   }
   private size(w: number, h: number, s: number) {
     this.r.setPixelRatio(s); this.r.setSize(w, h, false); const W = Math.max(4, Math.round(w * s)), H = Math.max(4, Math.round(h * s));

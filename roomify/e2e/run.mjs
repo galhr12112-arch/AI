@@ -20,7 +20,7 @@ const watch = (page, tag) => { page.on("pageerror", (e) => problems.push(`${tag}
 const btn = (p, name, exact = false) => p.getByRole("button", { name, exact }).last();
 const shot = async (p, n) => { if (dir) { await p.waitForTimeout(350); await p.screenshot({ path: `${dir}/${n}.png` }); } };
 const engine = (p) => p.frames().find((f) => f.parentFrame() && f.url() === "about:srcdoc");
-const until = async (p, f, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await p.waitForTimeout(250); } return false; };
+const until = async (p, f, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await (async () => f())().catch(() => false)) return true; await p.waitForTimeout(250); } return false; };
 const drawn = (p) => until(p, () => engine(p).evaluate(() => { const e = roomify.engine(); return e.pieces.size > 3 && e.baker.rounds > 1; }), 60000);
 const items = (p) => engine(p).evaluate(() => [...roomify.engine().pieces.values()].map((x) => ({ ...x.item })));
 /** Where on the screen a piece can be tapped. */
@@ -37,7 +37,7 @@ const phonePage = async (tag) => { const ctx = await browser.newContext({ viewpo
 /** Photo to 3D room, every kind of change, options, undo, and saving only on SAVE. */
 async function design() {
   const { ctx, p } = await phonePage("design");
-  await addPhoto(p); await btn(p, "Living Room", true).click(); await btn(p, "Build my living room in 3D").click(); await p.waitForURL(/\/3d/);
+  await addPhoto(p); await btn(p, "Living room", true).click(); await btn(p, "Build my living room in 3D").click(); await p.waitForURL(/\/3d/);
   const id = p.url().split("/room/")[1].split("/")[0];
   ok(await drawn(p), "a photo becomes a 3D room"); let list = await items(p); await shot(p, "01-from-photo");
   ok(["cognac-leather-sofa"].every((m) => list.some((i) => i.model === m)) && list.length > 6, "with the furniture seen in it");
@@ -61,8 +61,8 @@ async function design() {
   q = await project(p, id); const flat = (l) => JSON.stringify(l.map((i) => [i.id, i.model, i.x, i.z, i.rot, i.tint ?? null]).sort()); ok(q.saved && !!q.cover && q.options.length === 1 && flat(q.design.items) === flat(want), "the whole room is stored exactly as designed");
   await p.goto(`${at("design")}/`); await btn(p, /^Open /).waitFor(); await shot(p, "05-home"); await btn(p, /^Open /).click(); await btn(p, "Open my 3D room").waitFor(); await shot(p, "06-room"); await btn(p, "Open my 3D room").click();
   ok((await drawn(p)) && flat(await items(p)) === flat(want), "the saved room opens again as it was");
-  await btn(p, "Switch to evening").click(); await p.waitForTimeout(900); p.on("dialog", (d) => void d.accept()); await p.goto(`${at("design")}/room/${id}/3d`); await p.getByText("Pick up where you left off?").waitFor(); ok(true, "unsaved changes survive the app closing, and are offered, not applied");
-  await btn(p, "Open the saved room").click(); ok((await drawn(p)) && (await btn(p, "Switch to evening").isVisible()), "the saved room is still untouched");
+  await btn(p, "Switch to daytime").click(); await p.waitForTimeout(900); p.on("dialog", (d) => void d.accept()); await p.goto(`${at("design")}/room/${id}/3d`); await p.getByText("Pick up where you left off?").waitFor(); ok(true, "unsaved changes survive the app closing, and are offered, not applied");
+  await btn(p, "Open the saved room").click(); ok((await drawn(p)) && (await until(p, () => btn(p, "Switch to daytime").isVisible())) && flat(await items(p)) === flat(want), "the saved room is still untouched");
   await ctx.close();
 }
 
@@ -72,7 +72,7 @@ async function account() {
   await addPhoto(p); await btn(p, "Bedroom", true).click(); await btn(p, "No", true).click(); await btn(p, /^Japanese/).click(); await p.getByLabel("Your instructions, optional").fill("Low bed by the window"); await shot(p, "10-create");
   await btn(p, "Build my bedroom in 3D").click(); await p.getByText("Before your first photo").waitFor(); ok(true, "asks before sending a photo to an AI service"); await btn(p, "Agree and continue").click(); await p.waitForURL(/\/3d/); const id = p.url().split("/room/")[1].split("/")[0], room = `${at("account")}/room/${id}`;
   await until(p, async () => (await project(p, id)).versions?.[0]?.status === "done"); await p.goto(room);
-  await btn(p, "Compare", true).waitFor({ timeout: 40000 }); await p.waitForTimeout(1200); await shot(p, "11-redesign"); ok(true, "the photo redesign becomes a before and after");
+  await btn(p, "Ask AI").waitFor({ timeout: 40000 }); await p.getByRole("slider").first().waitFor(); await p.waitForTimeout(1200); await shot(p, "11-redesign"); ok(true, "the photo redesign becomes a before and after");
   await btn(p, "Ask AI").click(); await p.getByText("What would you change?").waitFor(); await btn(p, "Turn this into a gaming setup").click(); await p.getByText("Test reply to: Turn this into a gaming setup").waitFor(); await shot(p, "12-assistant");
   const was = JSON.stringify((await project(p, id)).design); await btn(p, "Show it in the 3D room").click(); await drawn(p); ok(await until(p, () => btn(p, "Switch to daytime").isVisible()), "the assistant's idea shows in the 3D room"); await shot(p, "13-assistant-3d"); ok(JSON.stringify((await project(p, id)).design) === was, "without being saved");
   p.on("dialog", (d) => void d.accept()); await p.goto(room); await btn(p, "Ask AI").click(); await btn(p, "Create this version").click(); await p.getByRole("button", { name: /Version 2, Gaming Room$/ }).waitFor({ timeout: 40000 }); ok(true, "an assistant suggestion becomes a version");
@@ -105,7 +105,7 @@ async function desktop() {
   await ctx.route("**/api/**", (r) => r.abort()); await p.goto(`${U}/rooms`); await p.getByText("We can't connect right now").waitFor(); ok(true, "offline screen with retry");
   await ctx.unroute("**/api/**"); await btn(p, "Try again").click(); await p.getByText("Your rooms").first().waitFor(); ok(true, "recovers when the connection returns"); await ctx.close();
 }
-const addPhotoFrom = async (p, U) => { p.once("dialog", (d) => void d.accept()); await p.goto(`${U}/`); await addPhoto(p); await btn(p, "Living Room", true).click(); };
+const addPhotoFrom = async (p, U) => { p.once("dialog", (d) => void d.accept()); await p.goto(`${U}/`); await addPhoto(p); await btn(p, "Living room", true).click(); };
 const r = await Promise.allSettled(parts.map((x) => ({ design, account, desktop })[x]()));
 for (const x of r) if (x.status === "rejected") { failed++; console.log("  FAIL", String(x.reason).slice(0, 900)); }
 ok(problems.length === 0, `no page errors${problems.length ? `:\n${[...new Set(problems)].slice(0, 12).join("\n")}` : ""}`);
