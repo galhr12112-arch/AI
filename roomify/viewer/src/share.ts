@@ -114,7 +114,8 @@ export async function renderShareVideo(i: ShareInput, progress: (p: number) => v
   const done = new Promise<void>((ok, no) => { rec.onstop = () => ok(); rec.onerror = () => no(new Error("recorder")); });
   rec.start(500);
   const t0 = performance.now();
-  await new Promise<void>((ok) => { const tick = () => { const ms = performance.now() - t0; frame(Math.min(ms, DUR)); progress(Math.min(1, ms / DUR)); if (ms < DUR + 100) requestAnimationFrame(tick); else ok(); }; tick(); });
+  // A timer, not requestAnimationFrame: this canvas is never on screen.
+  await new Promise<void>((ok) => { const tick = () => { const ms = performance.now() - t0; frame(Math.min(ms, DUR)); progress(Math.min(1, ms / DUR)); if (ms < DUR + 100) setTimeout(tick, 1000 / 30); else ok(); }; tick(); });
   rec.stop();
   await done;
   const blob = new Blob(chunks, { type: type.split(";")[0] });

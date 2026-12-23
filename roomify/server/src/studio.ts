@@ -69,9 +69,13 @@ export class Studio {
       this.depthOf(p.user_id, photo), palette(photo),
       this.ai.brain ? this.ai.brain.analyze(photo).catch((e) => { console.error("analysis:", (e as Error).message); return null; }) : null,
     ]);
-    let scene: RoomSpec = p.scene;
-    if (ai?.is_room) scene = patchSpec(scene, { width: ai.width_m, depth: ai.depth_m, height: ai.height_m, windowWall: ai.window_wall });
-    await this.db.q("update projects set status='ready', depth_id=$2, analysis=$3, scene=$4 where id=$1", [id, depth, JSON.stringify({ palette: colours, ai }), JSON.stringify(scene)]);
+    await this.db.tx(async (t) => {
+      // Read again: a redesign may have changed the style while the photo was being measured.
+      const now = (await t.q("select scene from projects where id=$1 for update", [id]))[0];
+      if (!now) return;
+      const scene = ai?.is_room ? patchSpec(now.scene, { width: ai.width_m, depth: ai.depth_m, height: ai.height_m, windowWall: ai.window_wall }) : now.scene;
+      await t.q("update projects set status='ready', depth_id=$2, analysis=$3, scene=$4 where id=$1", [id, depth, JSON.stringify({ palette: colours, ai }), JSON.stringify(scene)]);
+    });
   }
 
   private view(p: Row) {
@@ -104,11 +108,14 @@ export class Studio {
   }
   async rename(userId: string, id: string, name: string) { await this.own(userId, id); await this.db.q("update projects set name=$2, updated_at=now() where id=$1", [id, name]); return this.project(userId, id); }
   async scene(userId: string, id: string, patch: Record<string, unknown>, replace: boolean) {
-    const p = await this.own(userId, id);
-    const from: RoomSpec = replace ? { ...defaultSpec(p.room, p.scene.style), width: p.scene.width, depth: p.scene.depth, height: p.scene.height, windowWall: p.scene.windowWall, time: p.scene.time } : p.scene;
-    const next = patchSpec(from, patch);
-    await this.db.q("update projects set scene=$2, updated_at=now() where id=$1", [id, JSON.stringify(next)]);
-    return next;
+    await this.own(userId, id);
+    return this.db.tx(async (t) => {
+      const p = (await t.q("select room,scene from projects where id=$1 for update", [id]))[0]!;
+      const from: RoomSpec = replace ? { ...defaultSpec(p.room, p.scene.style), width: p.scene.width, depth: p.scene.depth, height: p.scene.height, windowWall: p.scene.windowWall, time: p.scene.time } : p.scene;
+      const next = patchSpec(from, patch);
+      await t.q("update projects set scene=$2, updated_at=now() where id=$1", [id, JSON.stringify(next)]);
+      return next;
+    });
   }
   private async dropImages(t: Db, ids: (string | null)[]) { const real = ids.filter(Boolean); if (real.length) await t.q("delete from images where id = any($1::text[])", [real]); }
   async remove(userId: string, id: string) {
@@ -150,7 +157,8 @@ export class Studio {
       if (c.mine >= plan.dailyDesigns) throw new UserError(402, `You've used today's ${plan.dailyDesigns} redesigns. They reset at midnight UTC.`, "daily_limit");
       if (c.total >= this.opts.globalDaily) throw new UserError(503, "Today's free redesigns have all been used. They reset at midnight UTC.", "provider_quota");
       await t.q("insert into versions(id,project_id,user_id,parent_id,request_id,style,instructions,quality) values($1,$2,$3,$4,$5,$6,$7,$8)", [id, projectId, user.id, i.fromVersionId ?? null, i.requestId, i.style, i.instructions, i.quality]);
-      await t.q("update projects set updated_at=now(), scene=$2 where id=$1", [projectId, JSON.stringify(patchSpec(p.scene, { style: i.style }))]);
+      const now = (await t.q("select scene from projects where id=$1 for update", [projectId]))[0]!;
+      await t.q("update projects set updated_at=now(), scene=$2 where id=$1", [projectId, JSON.stringify(patchSpec(now.scene, { style: i.style }))]);
       return true;
     });
     if (created) this.push(() => this.generate(id), plan.priority);

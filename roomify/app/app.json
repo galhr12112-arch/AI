@@ -1,33 +1,39 @@
 {
   "expo": {
-    "name": "app",
-    "slug": "app",
+    "name": "Roomify 3D",
+    "slug": "roomify-3d",
+    "scheme": "roomify3d",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.roomify3d.app",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyCollectedDataTypes": [
+          { "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhotosorVideos", "NSPrivacyCollectedDataTypeLinked": true, "NSPrivacyCollectedDataTypeTracking": false, "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"] },
+          { "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress", "NSPrivacyCollectedDataTypeLinked": true, "NSPrivacyCollectedDataTypeTracking": false, "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"] }
+        ]
+      }
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      "package": "com.roomify3d.app",
+      "adaptiveIcon": { "backgroundColor": "#14211C", "foregroundImage": "./assets/adaptive.png" },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
+    "web": { "output": "single", "favicon": "./assets/favicon.png", "bundler": "metro" },
     "plugins": [
       "expo-router",
       "expo-image",
       "expo-secure-store",
       "expo-sharing",
       "expo-font",
-      "expo-splash-screen"
-    ]
+      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 160, "backgroundColor": "#EDEFEA" }],
+      ["expo-image-picker", { "photosPermission": "Choose a photo of your room to redesign it.", "cameraPermission": "Take a photo of your room to redesign it.", "microphonePermission": false }]
+    ],
+    "experiments": { "typedRoutes": false }
   }
 }

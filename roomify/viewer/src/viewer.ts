@@ -88,8 +88,10 @@ export class Viewer {
     const p = this.photo!;
     const a = this.cam.aspect;
     // Fill the frame like a cover image, then allow a natural amount of movement around the subject.
-    const half = Math.min(p.halfV, p.halfH / a);
-    this.cam.fov = (Math.atan(half * 0.86) * 360) / Math.PI;
+    // A tall photo in a wide window would lose most of itself, so that case shows the whole picture instead.
+    const whole = a * p.halfV > p.halfH * 1.5;
+    const half = whole ? p.halfV * 1.03 : Math.min(p.halfV, p.halfH / a) * 0.86;
+    this.cam.fov = (Math.atan(half) * 360) / Math.PI;
     this.cam.updateProjectionMatrix();
     this.ctl.enabled = true;
     this.cam.position.set(0, 0, 0.0001);
@@ -304,7 +306,7 @@ export class Viewer {
         if (t.t === 1) this.tween = null;
         this.dirty = true;
       }
-      if (this.auto) {
+      if (this.auto && (this.photo || this.room)) {
         // Gentle sway rather than a full spin, so the room always faces the viewer.
         const a = Math.sin(now / 3800) * (this.photo ? 0.16 : 0.42), h = this.ctl.target, o = this.photo ? new THREE.Vector3(0, 0, 0) : this.home().pos;
         const v = o.clone().sub(h); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); this.cam.position.copy(h).add(v); this.dirty = true;
