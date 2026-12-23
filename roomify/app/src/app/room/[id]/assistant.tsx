@@ -35,11 +35,11 @@ export default function Assistant() {
       const last = [...project.versions].reverse().find((v) => v.status === "done");
       // Same style: edit the latest version. New style: start again from the original photo.
       await api<{ project: Project }>(`/projects/${id}/versions`, { json: { style: p.style, instructions: p.instructions.slice(0, 500), fromVersionId: last?.style === p.style ? last.id : undefined, requestId: `chat-${m.id}-${requestId()}` } });
-      if (p.scene) await api(`/projects/${id}/scene`, { method: "PUT", json: { patch: p.scene } }).catch(() => {});
       void refresh(); router.replace(`/room/${id}`);
     } catch (e) { toast(errorText(e)); setActing(null); }
   };
-  const show3d = async (m: Message, p: Proposal) => { setActing(m.id); try { await api(`/projects/${id}/scene`, { method: "PUT", json: { patch: { style: p.style, ...p.scene } } }); router.push(`/room/${id}/3d`); } catch (e) { toast(errorText(e)); } setActing(null); };
+  // Opens the room with the suggestion applied. It is only kept if they press Save there.
+  const show3d = (p: Proposal) => router.push(`/room/${id}/3d?apply=${encodeURIComponent(JSON.stringify({ style: p.style, ...p.scene }))}`);
 
   const bubble = (role: string, body: string, key: string) => <View key={key} style={{ alignSelf: role === "user" ? "flex-end" : "flex-start", maxWidth: "88%", backgroundColor: role === "user" ? C.ink : C.paper, borderRadius: 20, borderBottomRightRadius: role === "user" ? 6 : 20, borderBottomLeftRadius: role === "user" ? 20 : 6, paddingHorizontal: 17, paddingVertical: 13 }}><T color={role === "user" ? C.paper : C.ink}>{body}</T></View>;
   return (
@@ -53,7 +53,7 @@ export default function Assistant() {
               {bubble(m.role, m.body, "b")}
               {m.proposal && <View style={{ backgroundColor: C.wash, borderRadius: R.md, padding: 16, gap: 12, maxWidth: 460 }}><View style={{ gap: 3 }}><T v="strong">{styleById(m.proposal.style)?.name}</T><T v="small" soft>{m.proposal.instructions}</T></View>
                 {config?.redesign.available && <Button label="Create this version" busy={acting === m.id} disabled={!!acting} onPress={() => void make(m, m.proposal!)} />}
-                <Button kind={config?.redesign.available ? "text" : "primary"} icon="cube" label="Show it in the 3D room" disabled={!!acting} onPress={() => void show3d(m, m.proposal!)} /></View>}
+                <Button kind={config?.redesign.available ? "text" : "primary"} icon="cube" label="Show it in the 3D room" disabled={!!acting} onPress={() => show3d(m.proposal!)} /></View>}
             </View>
           ))}
           {sending && <>{bubble("user", sending, "s")}<View accessibilityLiveRegion="polite" accessibilityLabel="The assistant is thinking" style={{ alignSelf: "flex-start", backgroundColor: C.paper, borderRadius: 20, padding: 16 }}><ActivityIndicator color={C.ink} /></View></>}

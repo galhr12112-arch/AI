@@ -44,6 +44,11 @@ create table if not exists messages (
 create index if not exists messages_project on messages(project_id, created_at);
 create table if not exists waitlist (user_id text not null references users(id) on delete cascade, plan text not null, created_at timestamptz not null default now(), primary key (user_id, plan));
 create table if not exists billing_events (id text primary key, created_at timestamptz not null default now());
+alter table projects add column if not exists focal real;
+alter table projects add column if not exists built jsonb;
+alter table projects add column if not exists design jsonb;
+alter table projects add column if not exists options jsonb;
+alter table projects add column if not exists cover_id text references images(id);
 `;
 
 /** Postgres in production (any DATABASE_URL, e.g. Neon's free tier); the same SQL on an embedded Postgres locally. */

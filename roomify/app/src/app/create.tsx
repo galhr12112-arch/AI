@@ -1,7 +1,7 @@
 import { Redirect, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
-import { ROOM_TYPES, roomById, styleById, type RoomTypeId, type StyleId } from "../../../shared/catalog";
+import { ROOM_TYPES, roomById, type RoomTypeId, type StyleId } from "../../../shared/catalog";
 import { api, ApiError, errorText, type Project } from "../lib/api";
 import { draft, photoForm } from "../lib/photo";
 import { requestId } from "../lib/project";
@@ -28,13 +28,14 @@ export default function Create() {
   const { config, user, ensureUser, consent, refresh } = useSession(), wide = useWide(), locked = useLocked(), picker = usePhotoPicker();
   const photo = draft.get(), ai = !!config?.redesign.available;
   const [room, setRoom] = useState<RoomTypeId>("bedroom"), [style, setStyle] = useState<StyleId>("modern-luxury"), [wish, setWish] = useState("");
+  const [redo, setRedo] = useState(false);
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<{ text: string; code: string } | null>(null), [ask, setAsk] = useState(false);
   useEffect(() => { void prefs.get("room").then((r) => { if (r && roomById(r)) setRoom(r as RoomTypeId); }); }, []);
   if (!photo) return <Redirect href="/" />;
 
   const go = async (agreed = false) => {
     setError(null);
-    if (locked(style) && ai) { router.push("/plans"); return; }
+    if (locked(style) && ai && redo) { router.push("/plans"); return; }
     let saved: string | null = null;
     try {
       setBusy("Saving your photo");
@@ -43,11 +44,10 @@ export default function Create() {
       const { project } = await api<{ project: Project }>("/projects", { form: await photoForm(photo, room), timeout: 90_000 });
       saved = project.id;
       void prefs.set("room", room);
-      if (ai) { setBusy("Starting the redesign"); await api(`/projects/${project.id}/versions`, { json: { style, instructions: wish.trim(), requestId: requestId() } }); }
-      else await api(`/projects/${project.id}/scene`, { method: "PUT", json: { patch: { style } } });
+      if (ai && redo) { setBusy("Starting the redesign"); await api(`/projects/${project.id}/versions`, { json: { style, instructions: wish.trim(), requestId: requestId() } }); }
       void refresh();
       draft.set(null);
-      router.replace(`/room/${project.id}`);
+      router.replace(`/room/${project.id}/3d?fresh=1`);
     } catch (e) {
       // The room was saved but the redesign couldn't start: show the room, which explains what to do.
       if (saved) { draft.set(null); router.replace(`/room/${saved}?problem=${encodeURIComponent(errorText(e))}`); return; }
@@ -63,7 +63,7 @@ export default function Create() {
     </View>
   );
   return (
-    <Page title="Design your room" back="/" max={wide ? 1080 : 720} footer={<>{error && <Notice tone="danger" text={error.text} action={error.code === "project_limit" ? "Manage your rooms" : undefined} onAction={() => router.replace("/rooms")} />}<Button label={busy ?? (ai ? `Redesign my ${name}` : `Save and open in 3D`)} busy={!!busy} onPress={() => void go()} /></>}>
+    <Page title="Your room in 3D" back="/" max={wide ? 1080 : 720} footer={<>{error && <Notice tone="danger" text={error.text} action={error.code === "project_limit" ? "Manage your rooms" : undefined} onAction={() => router.replace("/rooms")} />}<Button label={busy ?? `Build my ${name} in 3D`} busy={!!busy} onPress={() => void go()} /></>}>
       <View style={{ flexDirection: wide ? "row" : "column", gap: wide ? 40 : 24 }}>
         {preview}
         <View style={{ flex: wide ? 1.15 : undefined, gap: 28, minWidth: 0 }}>
@@ -71,9 +71,10 @@ export default function Create() {
             <T v="heading">What room is this?</T>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>{ROOM_TYPES.map((r) => <Chip key={r.id} label={r.name} on={r.id === room} onPress={() => setRoom(r.id)} />)}</ScrollView>
           </View>
-          <View style={{ gap: 12 }}><T v="heading">Pick a style</T><StylePicker value={style} onPick={setStyle} /></View>
-          {ai && <View style={{ gap: 12 }}><Row style={{ justifyContent: "space-between" }}><T v="heading">Anything specific?</T><T v="small" soft>Optional</T></Row><Wish value={wish} onChange={setWish} /></View>}
-          {!ai && <Notice text={`AI redesign isn't switched on for this server yet. Your photo will be saved, and you can explore it and a ${styleById(style)!.name} ${name} in 3D.`} />}
+          <View style={{ gap: 6 }}><T v="heading">What happens next</T><T soft>{config?.rebuild.available ? "We measure the room from your photo, find the furniture in it and rebuild it in 3D with the closest matches. Then you can walk in and change any piece." : "Rebuilding from a photo isn't switched on for this server yet, so you'll get a furnished room to adjust to yours."}</T></View>
+          {ai && <Row style={{ justifyContent: "space-between" }}><View style={{ flex: 1 }}><T v="heading">Redesign the photo too?</T><T soft>AI redraws your picture in a new style.</T></View><Chip label={redo ? "Yes" : "No"} on={redo} onPress={() => setRedo(!redo)} /></Row>}
+          {ai && redo && <View style={{ gap: 12 }}><T v="heading">Pick a style</T><StylePicker value={style} onPick={setStyle} /></View>}
+          {ai && redo && <View style={{ gap: 12 }}><Row style={{ justifyContent: "space-between" }}><T v="heading">Anything specific?</T><T v="small" soft>Optional</T></Row><Wish value={wish} onChange={setWish} /></View>}
         </View>
       </View>
       {picker.sheet}

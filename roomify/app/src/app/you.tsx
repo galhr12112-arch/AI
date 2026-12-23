@@ -28,6 +28,7 @@ export default function You() {
         <View style={{ borderBottomWidth: 1, borderBottomColor: C.line }}>
           {line("Plans", () => router.push("/plans"))}
           {line("How we handle your photos", () => router.push("/privacy"))}
+          {line("Credits", () => router.push("/credits"))}
           {user?.email ? line("Sign out", () => setSheet("out")) : null}
           {user ? line(user.email ? "Delete account" : "Delete my data", () => setSheet("delete"), true) : null}
         </View>

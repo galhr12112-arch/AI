@@ -1,28 +1,22 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { MODEL } from "../src/depth.ts";
+import { promisify } from "node:util";
+import { MODELS } from "../src/vision.ts";
 
-// Downloads the open-source depth model once and checks it is exactly the file we expect.
-const dir = new URL("../models/", import.meta.url).pathname, dest = dir + MODEL.file;
-const good = (b: Buffer) => createHash("sha256").update(b).digest("hex") === MODEL.sha256;
-if (existsSync(dest) && good(readFileSync(dest))) {
-  console.log("Depth model already present.");
-  process.exit(0);
-}
+// Downloads the three open-source models once (63 MB) and checks each is exactly the file we expect.
+const dir = new URL("../models/", import.meta.url).pathname, run = promisify(execFile);
+const good = (b: Buffer, sha: string) => createHash("sha256").update(b).digest("hex") === sha;
 mkdirSync(dir, { recursive: true });
-console.log("Downloading the depth model (27 MB)...");
-for (let i = 1; ; i++) {
-  try {
-    const r = await fetch(MODEL.url);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const b = Buffer.from(await r.arrayBuffer());
-    if (!good(b)) throw new Error("the file does not match its checksum");
-    writeFileSync(dest + ".part", b);
-    renameSync(dest + ".part", dest);
-    console.log("Saved.");
-    break;
-  } catch (e) {
-    if (i === 4) { console.error(`Could not download the depth model: ${(e as Error).message}. The app still runs, without the photo depth view.`); process.exit(1); }
-    await new Promise((ok) => setTimeout(ok, i * 2000));
+const get = async (url: string, to: string) => {
+  try { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); writeFileSync(to, Buffer.from(await r.arrayBuffer())); }
+  catch { await run("curl", ["-fsSL", "--retry", "2", "-o", to, url]); } // some networks only let curl through their proxy
+};
+const all = await Promise.all(Object.entries(MODELS).map(async ([name, m]) => {
+  const to = dir + m.file; if (existsSync(to) && good(readFileSync(to), m.sha256)) return true;
+  for (let i = 1; i <= 4; i++) {
+    try { await get(m.url, `${to}.part`); if (!good(readFileSync(`${to}.part`), m.sha256)) throw new Error("the file does not match its checksum"); renameSync(`${to}.part`, to); console.log(`Saved the ${name} model.`); return true; }
+    catch (e) { if (i === 4) { console.error(`Could not download the ${name} model: ${(e as Error).message}`); return false; } await new Promise((ok) => setTimeout(ok, i * 2000)); }
   }
-}
+}));
+if (all.every(Boolean)) console.log("Photo-to-3D models ready."); else { console.error("The app still runs, but uploaded photos get a standard room layout until this succeeds."); process.exit(1); }

@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import type { RoomDesign } from "../../../shared/design";
 import type { RoomSpec, RoomTypeId, StyleId, Tier } from "../../../shared/catalog";
 
 // Web is served by the API itself. Phones use EXPO_PUBLIC_API_URL, or in development the computer running Expo.
@@ -11,12 +12,13 @@ export class ApiError extends Error { constructor(message: string, public code: 
 
 export interface User { id: string; email: string | null; guest: boolean; plan: Tier; consented: boolean; usage: { designsUsed: number; designsLimit: number; messagesUsed: number; messagesLimit: number } }
 export interface PlanInfo { id: Tier; name: string; price: string | null; dailyDesigns: number; projects: number; highQuality: boolean; watermark: boolean; perks: string[] }
-export interface AppConfig { redesign: { available: boolean; community: boolean }; assistant: { available: boolean }; depth: { available: boolean }; notices: string[]; billing: { enabled: boolean }; plans: PlanInfo[] }
+export interface AppConfig { redesign: { available: boolean; community: boolean }; assistant: { available: boolean }; depth: { available: boolean }; rebuild: { available: boolean }; notices: string[]; billing: { enabled: boolean }; plans: PlanInfo[] }
 export interface Version { id: string; parentId: string | null; style: StyleId; instructions: string; quality: string; status: "queued" | "working" | "done" | "failed" | "deleted"; error: string | null; eta: number | null; image: string | null; thumb: string | null; depth: string | null; share: string | null; createdAt: string }
 export interface Proposal { style: StyleId; instructions: string; scene: Record<string, unknown> | null }
 export interface Message { id: string; role: "user" | "assistant"; body: string; proposal: Proposal | null }
-export interface ProjectBase { id: string; name: string; room: RoomTypeId; status: "preparing" | "ready"; image: string; thumb: string; depth: string | null; width: number; height: number; scene: RoomSpec; updatedAt: string; analysis: { palette: string[]; ai: { is_room: boolean; summary: string; ideas: string[] } | null } | null }
-export interface Project extends ProjectBase { versions: Version[]; messages: Message[] }
+export interface RoomOption { name: string; design: RoomDesign }
+export interface ProjectBase { id: string; name: string; room: RoomTypeId; status: "preparing" | "ready"; image: string; thumb: string; depth: string | null; width: number; height: number; scene: RoomSpec; cover: string | null; saved: boolean; updatedAt: string; analysis: { rebuilt?: boolean; found?: number; palette: string[]; ai: { is_room: boolean; summary: string; ideas: string[] } | null } | null }
+export interface Project extends ProjectBase { design: RoomDesign | null; built: RoomDesign | null; options: RoomOption[]; versions: Version[]; messages: Message[] }
 export interface ProjectCard extends ProjectBase { latest: string | null; versionCount: number; busy: boolean }
 
 let token: string | null = null;

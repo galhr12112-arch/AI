@@ -6,7 +6,8 @@ import type { RedesignInput } from "../src/ai/redesign.ts";
 import { createApp } from "../src/app.ts";
 import { openDb, type Db } from "../src/db.ts";
 import { readConfig } from "../src/env.ts";
-import { UserError } from "../src/images.ts";
+import { focal35, UserError } from "../src/images.ts";
+import { vision as openVision, type Vision } from "../src/vision.ts";
 
 // Stand-ins for the AI services, used only by these tests.
 const seen: RedesignInput[] = [];
@@ -14,10 +15,11 @@ let failNext: Error | null = null;
 const redesigner = { id: "test", notice: "Test notice.", async run(i: RedesignInput) { seen.push(i); if (failNext) { const e = failNext; failNext = null; throw e; } return sharp(i.photo).negate().png().toBuffer(); } };
 let reply: Reply = { reply: "Darker walls.", redesign: { wanted: true, instructions: "charcoal walls", style: "gaming" }, scene: { wallColor: "#222222", add: ["led", "nonsense"], width: 900 } };
 const brain: Brain = { id: "test", notice: "Brain notice.", analyze: async () => ({ is_room: true, room: "bedroom", width_m: 3.1, depth_m: 99, height_m: 2.5, window_wall: "right", keep: ["window on the right wall"], summary: "Bright.", ideas: ["Add a desk"] }), chat: async () => reply };
-const depth = { available: true, estimate: async (b: Buffer) => ({ bytes: await sharp(b).resize(20, 15).greyscale().png().toBuffer(), mime: "image/png", width: 20, height: 15 }) };
+const flat = { w: 20, h: 15, z: new Float32Array(300).fill(2) };
+const vision: Vision = { available: true, full: true, depth: async () => flat, look: async () => ({ depth: flat, boxes: [], classes: { w: 256, h: 256, c: new Uint8Array(65536).fill(12) } }) };
 
 let db: Db, h: ReturnType<typeof createApp>, photo: Buffer;
-const make = (env: Record<string, string> = {}, over = {}) => createApp({ db, config: readConfig(env), redesigner, brain, depth, ...over });
+const make = (env: Record<string, string> = {}, over = {}) => createApp({ db, config: readConfig(env), redesigner, brain, vision, ...over });
 before(async () => {
   db = await openDb(undefined, null);
   h = make();

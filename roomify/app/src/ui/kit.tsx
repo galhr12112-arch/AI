@@ -37,8 +37,8 @@ export function Button({ label, icon, onPress, kind = "primary", busy, disabled,
     </Tap>
   );
 }
-export function IconButton({ name, label, onPress, dark, active, size = 46 }: { name: IconName; label: string; onPress?: () => void; dark?: boolean; active?: boolean; size?: number }) {
-  return <Tap onPress={onPress} accessibilityLabel={label} accessibilityState={{ selected: active }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", backgroundColor: active ? C.citron : dark ? "rgba(20,33,28,0.82)" : C.paper }}><Icon name={name} color={dark && !active ? C.paper : C.ink} /></Tap>;
+export function IconButton({ name, label, onPress, dark, active, dim, size = 46 }: { name: IconName; label: string; onPress?: (() => void) | undefined; dark?: boolean; dim?: boolean; active?: boolean; size?: number }) {
+  return <Tap onPress={onPress} disabled={!!dim} accessibilityLabel={label} accessibilityState={{ selected: active, disabled: !!dim }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", backgroundColor: active ? C.citron : dark ? "rgba(20,33,28,0.82)" : C.paper }}><Icon name={name} color={dark && !active ? C.paper : C.ink} /></Tap>;
 }
 export function Chip({ label, on, onPress, dark }: { label: string; on?: boolean; onPress?: () => void; dark?: boolean }) {
   return (
@@ -136,7 +136,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {msg && <Animated.View key={msg.n} entering={FadeIn.duration(160)} exiting={FadeOut.duration(160)} pointerEvents="none" accessibilityLiveRegion="polite" role="status" style={{ position: "absolute", bottom: i.bottom + 92, left: 20, right: 20, alignItems: "center" }}><View style={{ backgroundColor: C.ink, borderRadius: R.md, paddingHorizontal: 20, paddingVertical: 14, maxWidth: 460 }}><T v="small" color={C.paper} center>{msg.t}</T></View></Animated.View>}
+      {msg && <Animated.View key={msg.n} entering={FadeIn.duration(160)} exiting={FadeOut.duration(160)} pointerEvents="none" accessibilityLiveRegion="polite" role="status" style={{ position: "absolute", top: i.top + 68, left: 20, right: 20, alignItems: "center" }}><View style={{ backgroundColor: C.ink, borderRadius: R.md, paddingHorizontal: 20, paddingVertical: 14, maxWidth: 460 }}><T v="small" color={C.paper} center>{msg.t}</T></View></Animated.View>}
     </ToastCtx.Provider>
   );
 }

@@ -61,7 +61,7 @@ export default function RoomScreen() {
 
   const stage = (
     <View style={{ borderRadius: R.lg, overflow: "hidden", backgroundColor: C.wash, width: "100%", aspectRatio: ratio, maxHeight: wide ? 680 : 560 }}>
-      {!v ? <Pic uri={media(project.image)} label="Your room" style={{ width: "100%", height: "100%" }} />
+      {!v ? project.cover ? <Compare style={{ width: "100%", height: "100%" }} before={{ uri: media(project.image), label: "your photo" }} after={{ uri: media(project.cover), label: "your saved 3D room" }} beforeTag="Photo" afterTag="3D room" /> : <Pic uri={media(project.image)} label="Your room" style={{ width: "100%", height: "100%" }} />
         : v.status === "done" ? <Compare key={`${v.id}${against?.id}`} style={{ width: "100%", height: "100%" }} before={{ uri: media(against?.image ?? project.image), label: against ? styleName(against.style) : "your original room" }} after={{ uri: media(v.image!), label: `the ${styleName(v.style)} version` }} beforeTag={against ? styleName(against.style) : "Before"} afterTag={against ? styleName(v.style) : "After"} />
         : v.status === "failed" ? <><Pic uri={media(project.image)} label="Your room" style={{ width: "100%", height: "100%" }} /><View style={{ position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: C.paper, borderRadius: R.md, padding: 16, gap: 12 }}><T v="strong">This version didn't work out</T><T v="small" soft>{v.error} It didn't count towards your daily limit.</T><Button label="Try again" busy={busy} onPress={() => redesign({ style: v.style, instructions: v.instructions, fromVersionId: v.parentId ?? undefined })} /></View></>
         : <Working v={v} project={project} />}
@@ -86,10 +86,10 @@ export default function RoomScreen() {
   const info = project.analysis?.ai, done = v?.status === "done";
   const actions = (
     <View style={{ gap: 10 }}>
-      <Button label={project.depth || done ? "Explore in 3D" : "Open the 3D room"} icon="cube" onPress={() => router.push(`/room/${id}/3d${done ? `?version=${v.id}` : ""}`)} />
+      <Button label={project.saved ? "Open my 3D room" : "Step inside in 3D"} icon="cube" onPress={() => router.push(`/room/${id}/3d`)} />
       <Row>{done && <Button kind="quiet" label="Share" icon="share" onPress={() => router.push(`/room/${id}/share?version=${v.id}`)} style={{ flex: 1 }} />}
         {config?.assistant.available ? <Button kind="quiet" label="Ask AI" icon="chat" onPress={() => router.push(`/room/${id}/assistant`)} style={{ flex: 1 }} /> : ai && done ? <Button kind="quiet" label="Edit this" icon="edit" onPress={() => openNew("version")} style={{ flex: 1 }} /> : null}</Row>
-      {!versions.length && ai && <Button kind="accent" label="Redesign this room" onPress={() => openNew()} />}
+      {!versions.length && ai && <Button kind="quiet" label="Redesign the photo with AI" onPress={() => openNew()} />}
     </View>
   );
   const details = (

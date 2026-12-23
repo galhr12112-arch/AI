@@ -1,0 +1,62 @@
+{
+ "oak": {
+  "metres": 1.9,
+  "color": "#b48a5e"
+ },
+ "pale-oak": {
+  "metres": 1.6,
+  "color": "#cdb79b"
+ },
+ "walnut": {
+  "metres": 1.9,
+  "color": "#6d4a33"
+ },
+ "herringbone": {
+  "metres": 1.5,
+  "color": "#a87c52"
+ },
+ "concrete": {
+  "metres": 3,
+  "color": "#a9a7a2"
+ },
+ "marble": {
+  "metres": 3.2,
+  "color": "#dcd8d0"
+ },
+ "tatami": {
+  "metres": 1.8,
+  "color": "#908361"
+ },
+ "carpet": {
+  "metres": 0.5,
+  "color": "#cfc6b8"
+ },
+ "gloss": {
+  "metres": 2,
+  "color": "#dedfdd"
+ },
+ "plaster": {
+  "metres": 2.5,
+  "color": "#fcfcfc"
+ },
+ "brick": {
+  "metres": 1.6,
+  "color": "#6e5951"
+ },
+ "white-brick": {
+  "metres": 2.4,
+  "color": "#d9d3ca"
+ },
+ "paint": {
+  "metres": 1.2,
+  "color": "#ffffff"
+ },
+ "wood": {
+  "metres": 1.2,
+  "color": "#7d583d"
+ },
+ "linen": {
+  "metres": 0.35,
+  "color": "#f7f8f9"
+ }
+}

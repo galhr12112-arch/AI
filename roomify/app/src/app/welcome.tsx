@@ -2,13 +2,14 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { defaultSpec, ROOM_TYPES, STYLES, type RoomTypeId, type StyleId } from "../../../shared/catalog";
+import { ROOM_TYPES, STYLES, type RoomTypeId, type StyleId } from "../../../shared/catalog";
+import { furnish } from "../../../shared/design";
 import { useSession } from "../lib/session";
 import { prefs } from "../lib/store";
 import { C, R } from "../lib/theme";
 import { Compare } from "../ui/Compare";
 import { Engine } from "../ui/Engine";
-import type { EngineHandle } from "../ui/engineTypes";
+import { assetBase, type EngineHandle } from "../ui/engineTypes";
 import { Button, Chip, Loading, T, Tap, useWide, Wordmark } from "../ui/kit";
 import { RENDERS } from "../ui/renders";
 
@@ -21,13 +22,14 @@ export default function Welcome() {
   useEffect(() => {
     if (step !== 1) return;
     engine.current?.send({ type: "background", color: C.wash });
-    engine.current?.send({ type: "room", spec: defaultSpec("living", style), keep: touched.current });
+    if (!touched.current) engine.current?.send({ type: "lock", on: true });
+    engine.current?.send({ type: "design", design: furnish("living", style, [5.4, 4.8, 2.7]), base: assetBase() });
     if (!touched.current) engine.current?.send({ type: "auto", on: true });
   }, [step, style]);
   const leave = () => { finishOnboarding(); void prefs.set("room", room); router.replace("/"); };
   const pages = [
-    { title: "Your dream room starts here", body: "Take one photo. Pick a style. See your own room redesigned, with your walls and windows where they are.", action: "Show me more" },
-    { title: "Then step inside", body: "Turn the room around, walk through it and switch styles. This one is live, so give it a spin.", action: "Next" },
+    { title: "Your dream room starts here", body: "Take one photo and step into your own room in 3D. Swap the bed, the desk, the lamp, and see it in real light.", action: "Show me more" },
+    { title: "Then step inside", body: "Drag to look around and tap the floor to walk. This room is live, so try another style.", action: "Next" },
     { title: "Which room comes first?", body: "You can add the others later.", action: "Add my photo" },
   ];
   const p = pages[step]!;

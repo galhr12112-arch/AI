@@ -9,10 +9,21 @@ export interface Pic { bytes: Buffer; mime: string; width: number; height: numbe
 
 export const MAX_UPLOAD = 12 * 1024 * 1024;
 
+/** The lens, as a 35 mm equivalent, from a photo's EXIF block. It tells how wide the picture looks. */
+export function focal35(exif: Buffer | undefined): number | null {
+  if (!exif) return null;
+  try {
+    const at = exif.subarray(0, 4).toString("latin1") === "Exif" ? 6 : 0, le = exif.toString("latin1", at, at + 2) === "II", u16 = (o: number) => (le ? exif.readUInt16LE(at + o) : exif.readUInt16BE(at + o)), u32 = (o: number) => (le ? exif.readUInt32LE(at + o) : exif.readUInt32BE(at + o));
+    const find = (dir: number, tag: number) => { for (let i = 0, n = u16(dir); i < n; i++) if (u16(dir + 2 + i * 12) === tag) return dir + 2 + i * 12 + 8; return null; };
+    const sub = find(u32(4), 0x8769), f = sub === null ? null : find(u32(sub), 0xa405), v = f === null ? 0 : u16(f);
+    return v >= 9 && v <= 200 ? v : null;
+  } catch { return null; }
+}
+
 const pic = (r: { data: Buffer; info: OutputInfo }, mime: string): Pic => ({ bytes: r.data, mime, width: r.info.width, height: r.info.height });
 
 /** Checks the real file content (not the claimed type), turns it upright and drops EXIF, including GPS location. */
-export async function readUpload(bytes: Buffer): Promise<Pic> {
+export async function readUpload(bytes: Buffer): Promise<Pic & { focal: number | null }> {
   if (!bytes.length) throw new UserError(400, "That photo is empty. Choose another one.");
   if (bytes.length > MAX_UPLOAD) throw new UserError(413, "That photo is over 12 MB. Choose a smaller one.");
   let meta: Metadata;
@@ -22,7 +33,7 @@ export async function readUpload(bytes: Buffer): Promise<Pic> {
   const ratio = (meta.width ?? 1) / (meta.height ?? 1);
   if (ratio > 3.2 || ratio < 0.3) throw new UserError(422, "That photo is too narrow. Use a normal photo instead of a panorama.");
   try {
-    return pic(await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 84, mozjpeg: true }).toBuffer({ resolveWithObject: true }), "image/jpeg");
+    return { focal: focal35(meta.exif), ...pic(await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 84, mozjpeg: true }).toBuffer({ resolveWithObject: true }), "image/jpeg") };
   } catch { throw new UserError(415, "That photo looks damaged. Choose another one."); }
 }
 

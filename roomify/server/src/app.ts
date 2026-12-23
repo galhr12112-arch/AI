@@ -10,14 +10,14 @@ import type { Brain } from "./ai/brain.ts";
 import type { Redesigner } from "./ai/redesign.ts";
 import { Auth, Limiter } from "./auth.ts";
 import type { Db, Row } from "./db.ts";
-import type { DepthEstimator } from "./depth.ts";
 import type { Config } from "./env.ts";
 import { MAX_UPLOAD, UserError } from "./images.ts";
 import { effectivePlan, PLANS } from "./plans.ts";
 import { sharePage } from "./sharePage.ts";
 import { Studio } from "./studio.ts";
+import type { Vision } from "./vision.ts";
 
-export interface Deps { db: Db; config: Config; redesigner: Redesigner | null; brain: Brain | null; depth: DepthEstimator; webRoot?: string }
+export interface Deps { db: Db; config: Config; redesigner: Redesigner | null; brain: Brain | null; vision: Vision; webRoot?: string; assets?: string }
 type Env = { Variables: { user: Row; token: string } };
 
 const Credentials = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address.")), password: z.string().min(8, "Use at least 8 characters for your password.").max(200) });
@@ -45,12 +45,12 @@ export function createApp(d: Deps) {
   app.use("/api/*", cors({ origin: "*", allowHeaders: ["authorization", "content-type"], allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"], maxAge: 86400 }));
   app.use("/api/*", async (c, next) => { await next(); c.header("cache-control", "no-store"); });
   app.use("/api/projects", bodyLimit({ maxSize: MAX_UPLOAD + 100_000, onError: () => { throw new UserError(413, "That photo is over 12 MB. Choose a smaller one.", "too_large"); } }));
-  app.use("/api/*", async (c, next) => (c.req.path === "/api/projects" ? next() : bodyLimit({ maxSize: 64 * 1024, onError: () => { throw new UserError(413, "That request is too large."); } })(c, next)));
+  app.use("/api/*", async (c, next) => (c.req.path === "/api/projects" ? next() : bodyLimit({ maxSize: c.req.path.endsWith("/design") ? 900 * 1024 : 64 * 1024, onError: () => { throw new UserError(413, "That request is too large."); } })(c, next)));
 
   // ---- public ----
   const notices = [d.redesigner?.notice, d.brain?.notice].filter(Boolean) as string[];
   app.get("/api/config", (c) => c.json({
-    redesign: { available: !!d.redesigner, community: d.redesigner?.id === "ai-horde" }, assistant: { available: !!d.brain }, depth: { available: d.depth.available },
+    redesign: { available: !!d.redesigner, community: d.redesigner?.id === "ai-horde" }, assistant: { available: !!d.brain }, depth: { available: d.vision.available }, rebuild: { available: d.vision.full },
     notices, billing: { enabled: d.config.billingEnabled }, plans: Object.values(PLANS).map(({ priority: _, ...p }) => p),
   }));
   app.get("/api/health", async (c) => { await d.db.q("select 1"); return c.json({ ok: true }); });
@@ -65,6 +65,13 @@ export function createApp(d: Deps) {
     c.header("content-security-policy", `default-src 'none'; img-src 'self'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'`);
     return c.html(sharePage(s, d.config.publicUrl ?? new URL(c.req.url).origin, nonce), s ? 200 : 404);
   });
+
+  // Furniture, surfaces and catalogue pictures. The 3D engine runs in a sandboxed frame, so these are open to any origin.
+  if (d.assets) {
+    app.use("/3d/*", async (c, next) => { await next(); c.header("access-control-allow-origin", "*"); c.header("cross-origin-resource-policy", "cross-origin"); if (c.res.ok) { c.header("cache-control", "public, max-age=604800"); if (c.req.path.endsWith(".glb")) c.header("content-type", "model/gltf-binary"); } });
+    app.use("/3d/*", serveStatic({ root: d.assets, rewriteRequestPath: (p) => p.slice(3) }));
+    app.get("/3d/*", (c) => c.text("Not found", 404));
+  }
 
   // ---- accounts ----
   const bearer = (c: Context) => c.req.header("authorization")?.replace(/^Bearer /i, "");
@@ -113,12 +120,18 @@ export function createApp(d: Deps) {
     const f = await c.req.formData().catch(() => null), photo = f?.get("photo"), room = String(f?.get("room") ?? "");
     if (!(photo instanceof Blob)) throw new UserError(400, "Choose a photo of your room.");
     if (!ROOM_TYPES.some((r) => r.id === room)) throw new UserError(400, "Choose what kind of room this is.");
-    return c.json({ project: await studio.create(c.var.user, Buffer.from(await photo.arrayBuffer()), room as RoomTypeId) }, 201);
+    // Phones shrink the photo before sending it, so the lens angle comes along separately.
+    const focal = Number(f?.get("focal"));
+    return c.json({ project: await studio.create(c.var.user, Buffer.from(await photo.arrayBuffer()), room as RoomTypeId, focal >= 9 && focal <= 200 ? focal : undefined) }, 201);
   });
   app.get("/api/projects/:id", async (c) => c.json({ project: await studio.project(c.var.user.id, c.req.param("id")) }));
   app.patch("/api/projects/:id", async (c) => { const b = await body(c, z.object({ name: z.string().trim().min(1, "Give the room a name.").max(60, "Keep the name under 60 characters.") })); return c.json({ project: await studio.rename(c.var.user.id, c.req.param("id"), b.name) }); });
   app.delete("/api/projects/:id", async (c) => { await studio.remove(c.var.user.id, c.req.param("id")); return c.json({ ok: true }); });
   app.put("/api/projects/:id/scene", async (c) => { const b = await body(c, z.object({ patch: z.record(z.string(), z.unknown()), replace: z.boolean().default(false) })); return c.json({ scene: await studio.scene(c.var.user.id, c.req.param("id"), b.patch, b.replace) }); });
+  app.put("/api/projects/:id/design", async (c) => {
+    const b = await body(c, z.object({ design: z.unknown(), options: z.array(z.object({ name: z.string().max(40), design: z.unknown() })).max(3).default([]), cover: z.string().max(700_000).regex(/^[A-Za-z0-9+/=]+$/).optional() }));
+    return c.json({ project: await studio.saveDesign(c.var.user.id, c.req.param("id"), b as never) });
+  });
   app.post("/api/projects/:id/versions", async (c) => c.json({ project: await studio.redesign(c.var.user, c.req.param("id"), await body(c, NewVersion)) }, 202));
   app.post("/api/projects/:id/assistant", async (c) => { limit.check(`chat:${c.var.user.id}`, 12, 60_000, "One moment. Try again in a minute."); const b = await body(c, z.object({ text: z.string().trim().min(1, "Type what you'd like to change.").max(800, "Keep it under 800 characters.") })); return c.json({ messages: await studio.chat(c.var.user, c.req.param("id"), b.text) }); });
   app.delete("/api/versions/:id", async (c) => c.json({ project: await studio.project(c.var.user.id, await studio.removeVersion(c.var.user.id, c.req.param("id"))) }));

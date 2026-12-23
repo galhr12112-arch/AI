@@ -10,4 +10,5 @@ export const tokenStore =
 export const prefs = {
   get: (k: string) => AsyncStorage.getItem(`roomify.${k}`).catch(() => null),
   set: (k: string, v: string) => AsyncStorage.setItem(`roomify.${k}`, v).catch(() => {}),
+  clear: (k: string) => AsyncStorage.removeItem(`roomify.${k}`).catch(() => {}),
 };

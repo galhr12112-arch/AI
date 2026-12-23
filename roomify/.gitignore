@@ -8,3 +8,4 @@ server/models/
 app/src/generated/engine.html
 app/ios/
 app/android/
+assets/.meta/

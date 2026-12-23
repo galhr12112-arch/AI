@@ -20,17 +20,17 @@ export default function Rooms() {
       <Row style={{ justifyContent: "space-between" }}><T v="title">Your rooms</T>{!!list?.length && <Button label="Add room" icon="plus" onPress={photo.start} busy={photo.busy} style={{ minHeight: 46, paddingVertical: 8 }} />}</Row>
       {err && <Notice tone="danger" text={err} action="Try again" onAction={() => void load()} />}
       {!list ? !err && <Loading label="Finding your rooms" /> : !list.length ? (
-        <View style={{ alignItems: "center", gap: 16, paddingVertical: 60 }}><T v="heading" center>No rooms yet</T><T soft center style={{ maxWidth: 320 }}>Every photo you add is saved here with all its versions.</T><Button label="Add a photo of your room" icon="camera" onPress={photo.start} busy={photo.busy} /></View>
+        <View style={{ alignItems: "center", gap: 16, paddingVertical: 60 }}><T v="heading" center>No rooms yet</T><T soft center style={{ maxWidth: 320 }}>Every photo you add is kept here with its 3D room.</T><Button label="Add a photo of your room" icon="camera" onPress={photo.start} busy={photo.busy} /></View>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: wide ? "2.500%" : 0, rowGap: 26 } as never}>
           {list.map((p) => (
-            <Tap key={p.id} accessibilityLabel={`Open ${p.name}, ${p.versionCount} ${p.versionCount === 1 ? "version" : "versions"}`} onPress={() => router.push(`/room/${p.id}`)} style={{ width: wide ? "31.600%" : "100%" }}>
+            <Tap key={p.id} accessibilityLabel={`Open ${p.name}`} onPress={() => router.push(`/room/${p.id}`)} style={{ width: wide ? "31.600%" : "100%" }}>
               <View style={{ borderRadius: R.lg, overflow: "hidden", backgroundColor: C.wash }}>
-                <Pic uri={media(p.latest ?? p.thumb)} label="" style={{ width: "100%", aspectRatio: 1.350 }} />
-                {p.latest && <Pic uri={media(p.thumb)} label="" style={{ position: "absolute", left: 12, bottom: 12, width: 72, height: 72, borderRadius: R.sm, borderWidth: 3, borderColor: C.paper }} />}
+                <Pic uri={media(p.cover ?? p.latest ?? p.thumb)} label="" style={{ width: "100%", aspectRatio: 1.350 }} />
+                {(p.cover || p.latest) && <Pic uri={media(p.thumb)} label="" style={{ position: "absolute", left: 12, bottom: 12, width: 72, height: 72, borderRadius: R.sm, borderWidth: 3, borderColor: C.paper }} />}
                 {p.busy && <View style={{ position: "absolute", right: 12, top: 12, backgroundColor: C.ink, borderRadius: R.pill, paddingHorizontal: 14, height: 38, flexDirection: "row", alignItems: "center", gap: 8 }}><ActivityIndicator size="small" color={C.citron} /><T v="small" color={C.paper}>Designing</T></View>}
               </View>
-              <Row style={{ justifyContent: "space-between", marginTop: 11 }}><T v="heading" numberOfLines={1} style={{ flex: 1 }}>{p.name}</T><T v="small" soft>{p.versionCount === 1 ? "1 version" : `${p.versionCount} versions`}</T></Row>
+              <Row style={{ justifyContent: "space-between", marginTop: 11 }}><T v="heading" numberOfLines={1} style={{ flex: 1 }}>{p.name}</T><T v="small" soft>{p.saved ? "3D room saved" : p.versionCount ? (p.versionCount === 1 ? "1 redesign" : `${p.versionCount} redesigns`) : ""}</T></Row>
             </Tap>
           ))}
         </View>
