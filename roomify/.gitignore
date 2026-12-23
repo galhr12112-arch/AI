@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.expo/
+server/data/
+server/models/
+.env
+*.log
+app/src/generated/engine.html
+app/ios/
+app/android/

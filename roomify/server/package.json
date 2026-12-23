@@ -1,0 +1,31 @@
+{
+  "name": "roomify-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --import tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "fetch-model": "node --import tsx scripts/fetch-model.ts",
+    "grant": "node --import tsx scripts/grant.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.5",
+    "onnxruntime-node": "^1.31.1",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^6.0.3"
+  }
+}
