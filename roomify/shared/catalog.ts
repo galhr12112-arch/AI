@@ -126,3 +126,6 @@ export function patchSpec(base: RoomSpec, patch: Record<string, unknown> | null 
   }
   return out;
 }
+
+/** "Japanese bedroom", and "Gaming bedroom" rather than "Gaming Room bedroom". */
+export const designTitle = (style: string, room: string) => `${(styleById(style)?.name ?? "New").replace(/ Room$/, "")} ${(roomById(room)?.name ?? "Room").toLowerCase().replace(/^gaming room$/, style === "gaming" ? "room" : "gaming room")}`;

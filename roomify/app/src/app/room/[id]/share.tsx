@@ -2,7 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { roomById, styleById } from "../../../../../shared/catalog";
+import { designTitle } from "../../../../../shared/catalog";
 import { api, errorText, media } from "../../../lib/api";
 import { deliver } from "../../../lib/files";
 import { useProject } from "../../../lib/project";
@@ -22,7 +22,7 @@ export default function Share() {
   const [img, setImg] = useState<string | null>(null), [err, setErr] = useState<string | null>(null), [video, setVideo] = useState<string | null | undefined>(undefined), [prog, setProg] = useState<number | null>(null), [busy, setBusy] = useState<"image" | "link" | null>(null);
   const v = project?.versions.find((x) => x.id === version && x.status === "done") ?? project?.versions.filter((x) => x.status === "done").at(-1);
   const plan = config?.plans.find((p) => p.id === (user?.plan ?? "free"));
-  const input: ShareInput | null = project && v ? { before: media(project.image), after: media(v.image!), format, layout, title: `${styleById(v.style)!.name} ${roomById(project.room)!.name.toLowerCase()}`, subtitle: layout === "after" ? "Redesigned from one photo" : "Same room, before and after", watermark: plan?.watermark ?? true } : null;
+  const input: ShareInput | null = project && v ? { before: media(project.image), after: media(v.image!), format, layout, title: designTitle(v.style, project.room), subtitle: layout === "after" ? "Redesigned from one photo" : "Same room, before and after", watermark: plan?.watermark ?? true } : null;
   const key = JSON.stringify(input);
   useEffect(() => {
     if (!input) return;

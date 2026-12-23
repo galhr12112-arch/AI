@@ -31,6 +31,7 @@ export function Studio({ spec, onSpec, photos = [], initialPhoto, back, depthOff
   const [view, setView] = useState<"photo" | "room">(usable.length ? "photo" : "room"), [photo, setPhoto] = useState(initialPhoto ?? photos[0]?.id);
   const [mode, setMode] = useState<"orbit" | "walk">("orbit"), [panel, setPanel] = useState<(typeof PANELS)[number]>("Style");
   const [busy, setBusy] = useState(true), [err, setErr] = useState<string | null>(null), [picked, setPicked] = useState<EngineIn | null>(null), [items, setItems] = useState<string[]>([]), [hint, setHint] = useState(true), [tryNo, setTry] = useState(0);
+  const [lead] = useState(spec.style); // the style you arrive with comes first, so it is always in view
   const last = useRef("");
   const shown = usable.find((p) => p.id === photo) ?? usable[0], key = JSON.stringify(spec);
 
@@ -65,7 +66,7 @@ export function Studio({ spec, onSpec, photos = [], initialPhoto, back, depthOff
         {PANELS.map((p) => <Tap key={p} onPress={() => setPanel(p)} accessibilityRole="tab" accessibilityLabel={p} accessibilityState={{ selected: p === panel }} style={{ minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderBottomWidth: 2.500, borderBottomColor: p === panel ? C.citron : "transparent" }}><Text style={{ fontFamily: F.bold, fontSize: 15, color: p === panel ? C.paper : "#A9B6AE" }}>{p}</Text></Tap>)}
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, minHeight: 72 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, alignItems: "center" }}>
-        {panel === "Style" && STYLES.map((s) => <Chip dark key={s.id} label={s.name} on={s.id === spec.style} onPress={() => change({ style: s.id })} />)}
+        {panel === "Style" && [...STYLES].sort((a, b) => Number(b.id === lead) - Number(a.id === lead)).map((s) => <Chip dark key={s.id} label={s.name} on={s.id === spec.style} onPress={() => change({ style: s.id })} />)}
         {panel === "Walls" && <Swatches list={WALLS} value={spec.wallColor} onPick={(c) => change({ wallColor: c })} />}
         {panel === "Accent" && <Swatches list={ACCENTS} value={spec.accentColor} onPick={(c) => change({ accentColor: c })} />}
         {panel === "Floor" && FLOOR_NAMES.map(([f, n]) => <Chip dark key={n} label={n} on={(spec.floor ?? "") === f} onPress={() => change({ floor: f })} />)}

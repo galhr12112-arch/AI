@@ -1,0 +1,20 @@
+# Free Render service: the API and the web app on one address. No payment card fields are used here.
+# In Render: New > Blueprint > pick this repository > Blueprint Path: roomify/render.yaml
+services:
+  - type: web
+    name: roomify-3d
+    runtime: node
+    plan: free
+    rootDir: roomify
+    buildCommand: npm run setup && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/config
+    autoDeploy: false
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: TRUST_PROXY, value: "true" }
+      - { key: ONNXRUNTIME_NODE_INSTALL, value: skip }
+      - { key: DATABASE_URL, sync: false }
+      - { key: CLOUDFLARE_ACCOUNT_ID, sync: false }
+      - { key: CLOUDFLARE_API_TOKEN, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
