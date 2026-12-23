@@ -1,0 +1,31 @@
+name: betokef autofix
+# The service files an issue with this label after diagnosing a code error. The result is a pull request; a person merges it.
+on:
+  issues: { types: [labeled] }
+permissions: { contents: write, pull-requests: write, issues: write, id-token: write }
+concurrency: betokef-autofix
+jobs:
+  fix:
+    if: github.event.label.name == 'betokef-autofix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: betokef, POSTGRES_PASSWORD: betokef, POSTGRES_DB: betokef_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U betokef" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: betokef
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: --max-turns 40 --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test:*),Bash(npm run typecheck:*),Bash(git:*),Bash(gh pr create:*)"
+          prompt: |
+            Issue #${{ github.event.issue.number }} lists the source locations of a production error in betokef/.
+            Find the root cause, add a test that fails because of it, fix it, and run `npm run typecheck` and `npm test` in betokef/.
+            Open a pull request that references the issue only if both pass. Change nothing outside betokef/. Never weaken or skip a test, and never relax payment verification, tenant isolation or authentication. If you cannot confirm the cause, comment what you found instead.
