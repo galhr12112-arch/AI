@@ -24,7 +24,7 @@ const FRAG = /* glsl */ `
 precision highp float; precision highp sampler2D;
 in vec3 vP; in vec3 vN;
 layout(location=0) out vec4 oE; layout(location=1) out vec4 oD;
-uniform int uType; uniform vec3 uPos, uDir, uColor; uniform sampler2D uShadow; uniform mat4 uMat; uniform float uNear, uFar, uSoft;
+uniform int uType; uniform vec3 uPos, uDir, uColor; uniform sampler2D uShadow; uniform mat4 uMat; uniform float uNear, uFar, uSoft, uTurn, uSpan;
 void main(){
   vec3 n = normalize(vN), l, e; vec3 p = vP + n * 0.012;
   if (uType == 0) { l = -uDir; e = uColor; }
@@ -40,10 +40,10 @@ void main(){
   vec4 q = uMat * vec4(p, 1.0); vec3 s = q.xyz / q.w * 0.5 + 0.5;
   if (q.w <= 0.0 || s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) discard;
   // Each sample stands for light from a patch, so its shadow edge is soft.
-  float open = 0.0, t = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+  float open = 0.0, lean = min(sqrt(1.0 - min(nl * nl, 1.0)) / nl, 8.0), t = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832 + uTurn; // turned every round, or the grain would never average out
   for (int i = 0; i < 4; i++) {
     float g = t + float(i) * 2.4, rr = uSoft * sqrt((float(i) + 0.5) * 0.25); float z = texture(uShadow, s.xy + vec2(cos(g), sin(g)) * rr).r;
-    if (uType == 0) open += s.z > z + 0.0012 ? 0.0 : 0.25;
+    if (uType == 0) open += s.z > z + 0.0012 + rr * uSpan * lean ? 0.0 : 0.25;
     else { float a = 2.0 * uNear * uFar / (uFar + uNear - (z * 2.0 - 1.0) * (uFar - uNear)), b = q.w; open += b > a + 0.014 + b * (0.006 + rr * 1.6) ? 0.0 : 0.25; }
   }
   if (open <= 0.0) discard;
@@ -64,7 +64,7 @@ export class Baker {
   private roundS = target(SH, SH);
   private roundV = target(VW, VH);
   private depth: THREE.WebGLRenderTarget;
-  private uniforms = { uType: { value: 0 }, uPos: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() }, uShadow: { value: null as THREE.Texture | null }, uMat: { value: new THREE.Matrix4() }, uNear: { value: 0.03 }, uFar: { value: 20 }, uSoft: { value: 0.01 } };
+  private uniforms = { uType: { value: 0 }, uPos: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() }, uShadow: { value: null as THREE.Texture | null }, uMat: { value: new THREE.Matrix4() }, uNear: { value: 0.03 }, uFar: { value: 20 }, uSoft: { value: 0.01 }, uTurn: { value: 0 }, uSpan: { value: 0 } };
   readonly shellMat: THREE.ShaderMaterial;
   /** A material that writes one object's vertices into its own slots. */
   readonly pointBase: () => THREE.ShaderMaterial;
@@ -73,6 +73,7 @@ export class Baker {
   private ortho = new THREE.OrthographicCamera();
   private persp = new THREE.PerspectiveCamera(150, 1, 0.03, 20);
   private seed = 1;
+  private turn = 0;
   private tmp = new THREE.Vector3();
   rounds = 0;
   /** How far the picture has moved from the light before the change to the new light. */
@@ -111,7 +112,7 @@ export class Baker {
     s.casters.visible = true;
     this.over(s.casters, this.depthMat, cam, this.depth, true);
     if (hide) hide.visible = was!;
-    u.uType.value = type; u.uSoft.value = type === 0 ? 0.012 : type === 1 ? 0.018 : 0.006; u.uPos.value.copy(pos); u.uDir.value.copy(dir); u.uColor.value.copy(color);
+    u.uType.value = type; u.uTurn.value = (this.turn = (this.turn + 2.39996) % 6.28318); u.uSpan.value = type === 0 ? Math.max(this.ortho.right - this.ortho.left, this.ortho.top - this.ortho.bottom) / (this.ortho.far - this.ortho.near) : 0; u.uSoft.value = type === 0 ? 0.09 : type === 1 ? 0.018 : 0.006; u.uPos.value.copy(pos); u.uDir.value.copy(dir); u.uColor.value.copy(color);
     u.uMat.value.multiplyMatrices((cam as THREE.PerspectiveCamera).projectionMatrix, cam.matrixWorldInverse);
     r.setRenderTarget(this.roundS); r.render(s.shell, cam);
     r.setRenderTarget(this.roundV); r.render(s.points, cam);

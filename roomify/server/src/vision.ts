@@ -7,7 +7,7 @@ const HF = "https://huggingface.co";
 export const MODELS = {
   depth: { url: `${HF}/Rishabh12j/depth-anything-v2-metric-indoor-small-ONNX/resolve/main/onnx/model_quantized.onnx`, file: "depth-metric-indoor-small-q8.onnx", size: 27284935, sha256: "8f2f0517c453c2f92020ba69bd954557d58e318a2aec9bb76dd8bbfd507b386e" },
   detect: { url: `${HF}/onnx-community/dfine_s_obj365-ONNX/resolve/main/onnx/model_quantized.onnx`, file: "dfine-s-obj365-q8.onnx", size: 11333821, sha256: "6f4343599a65e57cc299980db0cca320d7fc27e92c57d682a12fe0d7daf891db" },
-  segment: { url: `${HF}/srom5/pp-mobileseg-base-ade20k-onnx/resolve/main/pp-mobileseg-base.onnx`, file: "pp-mobileseg-ade20k.onnx", size: 24139151, sha256: "7ce5e6dd5ca4496bab5b995dc14b6c5218d48f75c0abbb5c90093473614c033f" },
+  segment: { url: `${HF}/srom5/pp-mobileseg-base-ade20k-onnx/resolve/main/pp-mobileseg-base.onnx`, file: "pp-mobileseg-ade20k-64.onnx", size: 24139151, sha256: "7ce5e6dd5ca4496bab5b995dc14b6c5218d48f75c0abbb5c90093473614c033f", /** After fetch-model cuts off the last, memory-hungry step. */ trimmed: "06c2e6014189764efc384a1a749d64dce25e7d393090b7e68f3376d9b8bfc08d" },
 } as const;
 type Name = keyof typeof MODELS;
 
@@ -30,7 +30,7 @@ export function vision(dir: string): Vision {
   // One model in memory at a time, one thread, no arena: this has to fit a 512 MB free host.
   const infer = async (n: Name, input: Float32Array, dims: number[]) => {
     const mod = await import("onnxruntime-node"), ort = ((mod as unknown as { default?: Ort }).default ?? mod) as Ort;
-    const s = await ort.InferenceSession.create(path(n), { enableCpuMemArena: false, enableMemPattern: false, intraOpNumThreads: 1, interOpNumThreads: 1 });
+    const s = await ort.InferenceSession.create(path(n), { enableCpuMemArena: false, enableMemPattern: false, intraOpNumThreads: 1, interOpNumThreads: 1, logSeverityLevel: 3 });
     try { const r = await s.run({ [s.inputNames[0]!]: new ort.Tensor("float32", input, dims) }); return s.outputNames.map((o) => ({ data: r[o]!.data as Float32Array, dims: r[o]!.dims as number[] })); } finally { await s.release(); }
   };
   const pixels = async (jpeg: Buffer, w: number, h: number, norm: boolean) => {
@@ -49,8 +49,10 @@ export function vision(dir: string): Vision {
     return out.sort((p, q) => q.score - p.score);
   };
   const segment = async (jpeg: Buffer): Promise<Classes> => {
-    const [o] = await infer("segment", await pixels(jpeg, 512, 512, true), [1, 3, 512, 512]), S = 256, c = new Uint8Array(S * S), d = o!.data, N = 512 * 512;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * 2 * 512 + x * 2; let m = -1e9, k = 0; for (let j = 0; j < 150; j++) { const v = d[j * N + i]!; if (v > m) { m = v; k = j; } } c[y * S + x] = k; }
+    const [o] = await infer("segment", await pixels(jpeg, 512, 512, true), [1, 3, 512, 512]), S = 256, G = 64, c = new Uint8Array(S * S), d = o!.data;
+    // The model answers on a 64 × 64 grid. Blend its scores, not its decisions, to get clean outlines.
+    const at = (p: number) => { const u = Math.max(0, (2 * p + 0.5) / 8 - 0.5), a = Math.min(G - 1, Math.floor(u)); return [a, Math.min(G - 1, a + 1), u - a] as const; };
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const [x0, x1, fx] = at(x), [y0, y1, fy] = at(y); let m = -1e9, k = 0; for (let j = 0; j < 150; j++) { const q = j * G * G, v = (d[q + y0 * G + x0]! * (1 - fx) + d[q + y0 * G + x1]! * fx) * (1 - fy) + (d[q + y1 * G + x0]! * (1 - fx) + d[q + y1 * G + x1]! * fx) * fy; if (v > m) { m = v; k = j; } } c[y * S + x] = k; }
     return { w: S, h: S, c };
   };
   return {

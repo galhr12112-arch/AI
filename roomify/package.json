@@ -7,7 +7,7 @@
   },
   "scripts": {
     "setup": "npm ci --include=dev --prefix viewer && npm ci --include=dev --prefix server && npm ci --include=dev --prefix app",
-    "build": "node viewer/build.mjs && npm run build --prefix app && (npm run fetch-model --prefix server || echo 'Continuing without photo depth.')",
+    "build": "node viewer/build.mjs && npm run build --prefix app && (npm run fetch-model --prefix server || echo 'Continuing without photo to 3D.')",
     "start": "npm start --prefix server",
     "test": "npm run typecheck --prefix viewer && npm run typecheck --prefix server && npm run typecheck --prefix app && npm test --prefix server",
     "e2e": "node e2e/run.mjs"

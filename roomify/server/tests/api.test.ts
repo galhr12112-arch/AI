@@ -156,6 +156,41 @@ test("deleting a room deletes its photos", async () => {
   for (const u of [p.image, p.thumb, v.image, v.depth]) assert.equal((await h.app.request(u)).status, 404);
 });
 
+test("changes to the 3D room are kept only by SAVE, exactly as they were", async () => {
+  const t = await guest(), id = (await upload(t)).body.project.id; await h.studio.settled();
+  const get = async () => (await api(`/api/projects/${id}`, { token: t })).body.project, first = await get();
+  assert.equal(first.saved, false); assert.ok(first.design.items.length > 3); assert.deepEqual(first.design, first.built);
+  const bed = first.design.items.find((i: any) => /bed/.test(i.model)), mine = { ...first.design, time: "evening", view: { x: 0, y: 1.5, z: 1, yaw: 0.2, pitch: 0, fov: 60 }, items: first.design.items.map((i: any) => (i.id === bed.id ? { ...i, model: "iron-bed", tint: "#223344" } : i)) };
+  const put = (json: unknown, token = t) => api(`/api/projects/${id}/design`, { method: "PUT", token, json }), cover = (await sharp({ create: { width: 96, height: 72, channels: 3, background: "#456" } }).jpeg().toBuffer()).toString("base64");
+  assert.equal((await put({ design: { ...mine, items: [{ id: "a", model: "throne", x: 0, y: 0, z: 0, rot: 0 }] } })).status, 400);
+  assert.equal((await put({ design: mine, cover: "<script>" })).status, 400);
+  assert.equal((await put({ design: mine, options: Array(4).fill({ name: "x", design: mine }) })).status, 400);
+  assert.equal((await get()).saved, false, "a refused save changes nothing");
+  assert.equal((await put({ design: mine, options: [{ name: "Option A", design: first.design }], cover })).status, 200);
+  const p = await get(), b = p.design.items.find((i: any) => i.id === bed.id);
+  assert.deepEqual([p.saved, b.model, b.tint, p.design.time, p.design.view.yaw, p.options[0].name], [true, "iron-bed", "#223344", "evening", 0.2, "Option A"]);
+  assert.deepEqual(p.built, first.built, "the room from the photo is still there to go back to");
+  assert.equal((await h.app.request(p.cover)).status, 200); assert.equal((await api("/api/projects", { token: t })).body.projects[0].cover, p.cover);
+  await put({ design: mine, cover }); assert.equal((await h.app.request(p.cover)).status, 404, "the old cover is gone");
+  // Someone else can't save here, and nobody can hang a stranger's photo on their wall.
+  const other = await guest(), theirs = (await upload(other)).body.project;
+  assert.equal((await put({ design: mine }, other)).status, 404);
+  assert.equal((await put({ design: { ...mine, items: [{ id: "p", model: "photo-frame", x: 0, y: 1.4, z: -9, rot: 0, img: theirs.image }] } })).status, 400);
+  assert.equal((await put({ design: { ...mine, items: [{ id: "p", model: "photo-frame", x: 0, y: 1.4, z: -9, rot: 0, img: p.image }] } })).status, 200);
+});
+
+test("the lens angle is read from the photo or sent along, within reason", async () => {
+  assert.equal(focal35(undefined), null);
+  const t = await guest(), send = async (focal: string) => { const f = new FormData(); f.set("photo", new Blob([new Uint8Array(photo)]), "x.jpg"); f.set("room", "bedroom"); f.set("focal", focal); const r = await api("/api/projects", { form: f, token: t }); return (await db.q("select focal from projects where id=$1", [r.body.project.id]))[0]!.focal; };
+  assert.equal(await send("26"), 26); assert.equal(await send("9999"), null); assert.equal(await send("abc"), null); await h.studio.settled();
+});
+
+test("furniture files are served to the 3D view and nothing else is", async () => {
+  const a = make({}, { assets: new URL("../assets", import.meta.url).pathname }), g = await a.app.request("/3d/models/iron-bed.glb");
+  assert.deepEqual([g.status, g.headers.get("content-type"), g.headers.get("access-control-allow-origin")], [200, "model/gltf-binary", "*"]);
+  assert.equal((await a.app.request("/3d/models/nope.glb")).status, 404); assert.equal((await a.app.request("/3d/..%2f..%2fpackage.json")).status, 404);
+});
+
 test("share links work until they are switched off", async () => {
   const t = await guest(), id = (await upload(t)).body.project.id;
   await ask(t, id); await h.studio.settled();
