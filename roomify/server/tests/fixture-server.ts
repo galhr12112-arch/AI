@@ -19,5 +19,5 @@ const redesigner = { id: "fixture", notice: "Test notice: photos stay on this co
 const brain: Brain = { id: "fixture", notice: "Test notice for the assistant.",
   analyze: async () => ({ is_room: true, room: "bedroom", width_m: 4.2, depth_m: 4, height_m: 2.7, window_wall: "left", keep: [], summary: "Test summary of the room.", ideas: ["Add a reading corner"] }),
   chat: async (c) => ({ reply: `Test reply to: ${c.text}`, redesign: { wanted: true, instructions: "charcoal walls and a long desk", style: "gaming" }, scene: { wallColor: "#33353b", time: "evening" } }) };
-const { app } = createApp({ db: await openDb(undefined, null), config: readConfig({}), redesigner: off ? null : redesigner, brain: off ? null : brain, depth: depthEstimator(here(`../models/${MODEL.file}`)), webRoot: here("../../app/dist") });
+const { app } = createApp({ db: await openDb(process.env.TEST_DATABASE_URL ? `${process.env.TEST_DATABASE_URL}_${port}` : undefined, null), config: readConfig({}), redesigner: off ? null : redesigner, brain: off ? null : brain, depth: depthEstimator(here(`../models/${MODEL.file}`)), webRoot: here("../../app/dist") });
 serve({ fetch: app.fetch, port }, () => console.log(`fixture on ${port}`));

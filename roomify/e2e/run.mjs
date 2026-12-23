@@ -83,8 +83,8 @@ async function phone() {
   await p.getByLabel("Email", { exact: true }).fill("e2e@example.com"); await p.getByLabel("Password", { exact: true }).fill("a-long-password"); await shot(p, "18-auth"); await btn(p, "Create account").click(); await p.getByText("e2e@example.com").waitFor();
   await p.getByRole("button", { name: "Rooms" }).or(p.getByRole("link", { name: "Rooms" })).first().click(); await btn(p, /Open Guest bedroom/).waitFor(); await p.waitForTimeout(500); await shot(p, "19-rooms"); ok(true, "guest rooms move into the new account");
   await p.goto("http://localhost:8791/plans"); await p.getByText("Paid plans aren't open yet").waitFor(); await shot(p, "20-plans"); await btn(p, "I'd want Pro").click(); await p.getByText("Thanks, noted").waitFor();
-  await p.goto("http://localhost:8791/rooms"); await btn(p, /Open Guest bedroom/).click(); await btn(p, "Room options").click(); await btn(p, "Delete room").click(); await btn(p, "Delete room").click(); await p.getByText("No rooms yet").waitFor(); ok(true, "a room can be deleted");
-  await p.goto("http://localhost:8791/you"); await btn(p, "Sign out").click(); await btn(p, "Sign out").click(); await p.getByText("You're using Roomify as a guest").waitFor(); ok(true, "sign out");
+  await p.goto("http://localhost:8791/rooms"); await btn(p, /Open Guest bedroom/).click(); await btn(p, "Room options").click(); await btn(p, "Delete room").click(); await p.getByText(/can't be undone|for good/).first().waitFor({ timeout: 3000 }).catch(() => {}); await btn(p, "Delete room").click(); await p.getByText("No rooms yet").waitFor(); ok(true, "a room can be deleted");
+  await p.goto("http://localhost:8791/you"); await btn(p, "Sign out").click(); await p.getByRole("dialog").getByRole("button", { name: "Sign out" }).click(); await p.getByText("You're using Roomify as a guest").waitFor(); ok(true, "sign out");
   await p.goto("http://localhost:8791/nowhere"); await p.getByText("This page doesn't exist").waitFor();
   await ctx.close();
 }
