@@ -27,7 +27,7 @@ export default function CheckInScreen() {
       <Section title="Sleep last night"><Row gap={S.s} style={{ flexWrap: 'wrap' }}>{[4, 5, 6, 7, 8, 9].map((h) => <Chip key={h} label={h === 4 ? '4 h or less' : h === 9 ? '9 h or more' : `${h} h`} on={sleep === h} onPress={() => setSleep(sleep === h ? null : h)} />)}</Row></Section>
       <Section title="Sore anywhere?"><Txt v="small">Tap again for more: a little, sore, very sore.</Txt><Row gap={S.s} style={{ flexWrap: 'wrap' }}>{AREAS.map((m) => <Chip key={m} label={`${MUSCLE_LABEL[m]}${sore[m] ? [', a little', ', sore', ', very sore'][sore[m]! - 1] : ''}`} on={!!sore[m]} onPress={() => cycle(m)} />)}</Row></Section>
       <Col gap={S.m}><Row between><View style={{ flex: 1 }}><Txt v="strong">Something hurts</Txt><Txt v="small">Sharp, new or getting worse. Not normal muscle soreness.</Txt></View><Toggle on={pain} onChange={setPain} label="Something hurts" /></Row>
-        {pain ? <Note tone="bad" icon={TriangleAlert}>Don’t train through pain. Rest the area, and see a doctor or physio if it’s sharp, getting worse or not settling. Spotter can’t assess injuries.</Note> : null}</Col>
+        {pain ? <Note tone="bad" icon={TriangleAlert}>Don’t train through pain. Rest the area, and see a doctor or physio if it’s sharp, getting worse or not settling. This app can’t assess injuries.</Note> : null}</Col>
     </Screen>
   );
 }

@@ -81,14 +81,14 @@ export function assessRecovery(workouts: Workout[], checkins: CheckIn[], today: 
   const pain = !!check?.pain;
   if (pain) {
     return { band: 'rest', title: 'Look after it first', pain, muscles, factors, checkedInToday: true,
-      advice: "You reported pain. Don't train the painful area. If it's sharp, getting worse or not settling, see a doctor or physio. SPOTTER can't assess injuries." };
+      advice: "You reported pain. Don't train the painful area. If it's sharp, getting worse or not settling, see a doctor or physio. This app can't assess injuries." };
   }
   if (!check && streak < 3) {
     return { band: 'unknown', title: 'How are you feeling?', pain, muscles, factors, checkedInToday: false, advice: 'A 10-second check-in makes this about you, not just your training log.' };
   }
   const [band, title, advice]: [Band, string, string] =
     strain >= 4 ? ['rest', 'Rest is the smart call', 'Several signs point the same way. A day off, a walk or some easy movement will do more for you than a hard session.']
-      : strain >= 2 ? ['easier', 'Take it easier today', 'Train if you want to, with less weight and fewer sets. Spotter can lighten the session in one tap.']
+      : strain >= 2 ? ['easier', 'Take it easier today', 'Train if you want to, with less weight and fewer sets. You can lighten the session in one tap.']
         : strain >= 0.5 ? ['steady', 'Steady day', 'Follow the plan and leave a rep or two in reserve.']
           : ['ready', 'Good to go', 'Nothing here suggests holding back. Train as planned.'];
   return { band, title, advice, factors, muscles, pain, checkedInToday: !!check };

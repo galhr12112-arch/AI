@@ -3,7 +3,7 @@ import { ArrowUp, CornerDownRight, Sparkles } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { privacyUrl } from '@/config';
+import { DOWNLOAD, privacyUrl } from '@/config';
 import { ACTION_LABEL, answerLocally, coachSnapshot, type CoachAction, type CoachContext } from '@/engine/localCoach';
 import { track } from '@/services/analytics';
 import { askCloudCoach, CoachError } from '@/services/coach';
@@ -64,11 +64,11 @@ export default function Coach() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView ref={scroll} onContentSizeChange={() => msgs.length && scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ flexGrow: 1, paddingTop: i.top + S.l, paddingHorizontal: GUTTER, paddingBottom: S.l, gap: S.l, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' }}>
-        <View><Txt v="title">Coach</Txt><Txt v="small">{cloud ? 'AI coach with your training log. It can make mistakes.' : 'Quick answers, worked out on this phone from your log.'}</Txt></View>
+        <View><Txt v="title">Coach</Txt><Txt v="small">{cloud ? 'AI coach with your training log. It can make mistakes.' : 'Quick answers, worked out on this device from your log.'}</Txt></View>
         {!msgs.length ? <Col gap={S.xl} style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Txt v="display" style={{ fontSize: 38, lineHeight: 40 }}>Ask about your training, or change today’s.</Txt>
           <Row gap={S.s} style={{ flexWrap: 'wrap' }}>{ideas.map((t) => <Chip key={t} label={t} onPress={() => send(t)} />)}</Row>
-          {!cloud ? <Press onPress={() => (!pro ? router.push('/paywall?from=coach') : supabase ? router.push('/auth') : undefined)} disabled={pro && !supabase} scale={0.99}><Row style={{ alignItems: 'flex-start' }}><Sparkles size={19} color={C.accent} style={{ marginTop: 2 }} /><Txt v="small" style={{ flex: 1 }}>{!pro ? 'Pro adds an AI coach for open questions, follow-ups and longer explanations.' : supabase ? 'Sign in to talk to the AI coach.' : 'The AI coach isn’t connected in this build. Quick answers still work.'}</Txt></Row></Press> : null}
+          {!cloud && !DOWNLOAD ? <Press onPress={() => (!pro ? router.push('/paywall?from=coach') : supabase ? router.push('/auth') : undefined)} disabled={pro && !supabase} scale={0.99}><Row style={{ alignItems: 'flex-start' }}><Sparkles size={19} color={C.accent} style={{ marginTop: 2 }} /><Txt v="small" style={{ flex: 1 }}>{!pro ? 'Pro adds an AI coach for open questions, follow-ups and longer explanations.' : supabase ? 'Sign in to talk to the AI coach.' : 'The AI coach isn’t connected in this build. Quick answers still work.'}</Txt></Row></Press> : null}
         </Col> : msgs.map((m) => m.role === 'user'
           ? <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '84%', backgroundColor: C.raised, borderRadius: R.l, borderBottomRightRadius: 6, paddingHorizontal: S.l, paddingVertical: S.m }}><Txt>{m.text}</Txt></View>
           : <Col key={m.id} gap={S.s} style={{ paddingRight: S.l }}>

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ArrowLeft, Check } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { BRAND, cloudEnabled } from '@/config';
+import { BRAND, cloudEnabled, DOWNLOAD } from '@/config';
 import { getExercise } from '@/content/exercises';
 import { DAY_LONG, DAY_SHORT, EQUIPMENT_PRESETS, GOAL_LABEL, LEVEL_LABEL, MUSCLE_LABEL } from '@/content/labels';
 import { planMinutes } from '@/engine/duration';
@@ -50,7 +50,7 @@ export default function Onboarding() {
   }, [step]);
 
   if (step === 'welcome') return (
-    <Screen scroll={false} footer={<><Button label="Build my plan" onPress={() => go(1)} />{cloudEnabled ? <Button label="I already have an account" kind="ghost" onPress={() => router.push('/auth')} /> : null}</>}>
+    <Screen scroll={false} footer={<><Button label="Build my plan" onPress={() => go(1)} />{cloudEnabled ? <Button label="I already have an account" kind="ghost" onPress={() => router.push('/auth')} /> : DOWNLOAD ? <Button label="Restore a backup" kind="ghost" onPress={() => router.push('/data')} /> : null}</>}>
       <View style={{ flex: 1, justifyContent: 'space-between', paddingTop: S.xl }}>
         <Txt v="strong" color={C.accent}>{BRAND.name}</Txt>
         <Appear style={{ flex: 1, marginRight: -GUTTER, justifyContent: 'center', maxHeight: 360 }}><PlateArt /></Appear>
@@ -102,7 +102,7 @@ export default function Onboarding() {
           <Col gap={S.s}><Txt v="strong">Units</Txt><Row gap={S.s}><Chip label="Kilograms" on={units === 'kg'} onPress={() => setUnits('kg')} /><Chip label="Pounds" on={units === 'lb'} onPress={() => setUnits('lb')} /></Row></Col>
           <Col gap={S.s}><Txt v="strong">Anything you want to bring up?</Txt><Txt v="small">Choose up to two.</Txt><Row gap={S.s} style={{ flexWrap: 'wrap' }}>{FOCUS.map((m) => <Chip key={m} label={MUSCLE_LABEL[m]} on={focus.includes(m)} disabled={!focus.includes(m) && focus.length >= 2} onPress={() => setFocus(toggle(focus, m))} />)}</Row></Col>
           <Field label="First name" value={name} onChangeText={setName} placeholder="Optional" autoComplete="given-name" textContentType="givenName" maxLength={40} returnKeyType="done" />
-          <Note>Spotter gives general fitness guidance, not medical advice. Check with a doctor before you start if you have a health condition, an injury, or you’re pregnant.</Note>
+          <Note>{BRAND.short} gives general fitness guidance, not medical advice. Check with a doctor before you start if you have a health condition, an injury, or you’re pregnant.</Note>
         </Col> : null}
         {made && step === 'plan' ? <Col gap={S.l}>
           <Txt style={{ marginTop: -S.m }} color={C.dim}>{made.plan.name}, {made.plan.days.length === 1 ? 'one day' : `${made.plan.days.length} days`} a week. Weights come after your first session, once we know what you lift.</Txt>

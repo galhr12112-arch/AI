@@ -106,7 +106,7 @@ export function answerLocally(q: string, c: CoachContext): CoachReply {
     return { text: `${w[1]!.done} of ${w[1]!.planned} sessions this week, ${w[0]!.done} last week. ${i ? `${i.title}. ${i.next}` : completed(c.workouts).length < 2 ? 'Log a couple of sessions and I can start spotting trends.' : 'Steady so far, with nothing to flag.'}`, evidence: i?.evidence };
   }
   if (has(/goal|plan/)) return { text: `Your goal is to ${GOAL_LABEL[c.profile.goal].toLowerCase()}. ${c.plan?.rationale.join(' ') ?? ''}` };
-  return { text: "I can answer that kind of question with the full AI coach. On your phone I can already tell you about today's session, any lift, your records, recovery and weekly sets, or adjust today's workout." };
+  return { text: "I can't answer that one from your log. Try asking about today's session, any lift, your records, recovery or weekly sets, or tell me what to change about today's workout." };
 }
 
 /** Compact snapshot for the cloud coach. Everything is already in display units, and no name or email is included. */

@@ -57,7 +57,7 @@ export default function ExerciseScreen() {
       </Section>
       {alts.length ? <Section title={`Alternatives at ${gym?.name ?? 'your gym'}`}><View>{alts.map((a, i) => <View key={a.exercise.id}>{i ? <Rule /> : null}<ListRow title={a.exercise.name} detail={a.reasons[0]} onPress={() => router.push(`/exercise/${a.exercise.id}`)} right={<ChevronRight size={19} color={C.faint} />} /></View>)}</View></Section> : null}
       {e.variations.length ? <Section title="Variations"><Txt color={C.dim}>{e.variations.join(', ')}</Txt></Section> : null}
-      <Col gap={S.s} style={{ alignItems: 'flex-start' }}><Chip icon={Ban} on={avoided} label={avoided ? 'Left out of new plans' : 'Leave out of my plans'} onPress={() => updateProfile({ avoid: avoided ? profile.avoid.filter((x) => x !== e.id) : [...profile.avoid, e.id] })} /><Txt v="caption">Spotter won’t suggest it in new plans or swaps while this is on.</Txt></Col>
+      <Col gap={S.s} style={{ alignItems: 'flex-start' }}><Chip icon={Ban} on={avoided} label={avoided ? 'Left out of new plans' : 'Leave out of my plans'} onPress={() => updateProfile({ avoid: avoided ? profile.avoid.filter((x) => x !== e.id) : [...profile.avoid, e.id] })} /><Txt v="caption">We won’t suggest it in new plans or swaps while this is on.</Txt></Col>
     </Screen>
   );
 }

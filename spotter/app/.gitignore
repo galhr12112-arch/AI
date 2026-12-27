@@ -46,3 +46,4 @@ yarn-error.*
 /public/pose/vision_bundle.mjs
 /public/pose/pose_landmarker_lite.task
 dist-preview*/
+dist-download*/

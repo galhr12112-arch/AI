@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import { create } from 'zustand';
-import { DEV_TOOLS, cloudEnabled, FREE_SMART_ACTIONS_PER_WEEK } from '@/config';
+import { DEV_TOOLS, DOWNLOAD, cloudEnabled, FREE_SMART_ACTIONS_PER_WEEK } from '@/config';
 import type { Adaptation } from '@/engine/adapt';
 import { generatePlan } from '@/engine/plan';
 import { applyReorg, materializeWeek, type Reorg } from '@/engine/schedule';
@@ -247,6 +247,26 @@ export function undoAdaptation() {
 export const dismissUndo = () => set({ undo: null });
 export const reorganize = (r: Reorg) => write(applyReorg(get().workouts, r).map((w): Change => ({ c: 'workout', id: w.id, data: w })));
 export const skipWorkouts = (ids: string[]) => write(get().workouts.filter((w) => ids.includes(w.id)).map((w): Change => ({ c: 'workout', id: w.id, data: { ...w, status: 'skipped' } })));
+/** Replaces everything with a backup made by "Export everything". Throws before changing anything if the file isn't one. */
+export async function restoreBackup(text: string): Promise<number> {
+  const bad = () => new Error('That isn’t a backup from this app.');
+  let b: any;
+  try { b = JSON.parse(text); } catch { throw bad(); }
+  const rows = (x: unknown): { id: string }[] => { if (!Array.isArray(x) || x.some((v) => typeof v?.id !== 'string')) throw bad(); return x; };
+  if (!b || typeof b.profile?.goal !== 'string' || !Array.isArray(b.profile.trainingDays) || (b.plan && !Array.isArray(b.plan.days))) throw bad();
+  const gyms = rows(b.gyms), workouts = rows(b.workouts), checkins = rows(b.checkins);
+  if (workouts.some((w: any) => !Array.isArray(w.exercises) || typeof w.date !== 'string')) throw bad();
+  const next: Change[] = [
+    { c: 'profile', id: 'me', data: b.profile }, ...(b.plan ? [{ c: 'plan' as const, id: 'active', data: b.plan }] : []),
+    ...gyms.map((d) => ({ c: 'gym' as const, id: d.id, data: d })), ...workouts.map((d) => ({ c: 'workout' as const, id: d.id, data: d })), ...checkins.map((d) => ({ c: 'checkin' as const, id: d.id, data: d })),
+  ];
+  const keep = new Set(next.map((n) => k(n.c, n.id)));
+  const gone = [...docs.values()].filter((d) => !d.deleted && d.collection !== 'usage' && !keep.has(k(d.collection, d.id))).map((d): Change => ({ c: d.collection, id: d.id, remove: true }));
+  write([...gone, ...next]);
+  ensureWeek();
+  await flush();
+  return (workouts as Workout[]).filter((w) => w.status === 'done').length;
+}
 export const saveCheckIn = (c: CheckIn) => write([{ c: 'checkin', id: c.id, data: c }]);
 export const importWorkouts = (ws: Workout[]) => {
   write(ws.map((w): Change => ({ c: 'workout', id: w.id, data: w })));
@@ -255,7 +275,7 @@ export const importWorkouts = (ws: Workout[]) => {
 };
 
 // ── Pro
-export const isPro = (s: State) => s.pro || s.devPro;
+export const isPro = (s: State) => DOWNLOAD || s.pro || s.devPro;
 export const smartLeft = (s: State) => isPro(s) ? Infinity : Math.max(0, FREE_SMART_ACTIONS_PER_WEEK - (s.usage.find((u) => u.id === weekStart(s.today))?.smart ?? 0));
 export function consumeSmart(): boolean {
   const s = get();

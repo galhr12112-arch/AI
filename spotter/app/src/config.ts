@@ -2,8 +2,10 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 /** Everything about the brand lives here so a rename is a one-file change (plus app.json and store copy). */
+/** One-file edition sold as a download (scripts/download.mjs): works offline, everything unlocked, no accounts, no AI service. Web only. */
+export const DOWNLOAD = Platform.OS === 'web' && process.env.EXPO_PUBLIC_EDITION === 'download';
 export const BRAND = {
-  name: 'SPOTTER AI', short: 'Spotter', pro: 'Spotter Pro',
+  ...(DOWNLOAD ? { name: 'SET BY SET TRACKER', short: 'Set by Set' } : { name: 'SPOTTER AI', short: 'Spotter' }), pro: 'Spotter Pro',
   tagline: 'Your gym. Your goals. Your personal AI coach.',
   site: process.env.EXPO_PUBLIC_SITE_URL ?? '',
   supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? '',

@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { ArrowLeft, ChevronRight, CloudOff, CloudUpload, Dumbbell, FileDown, LogOut, Mail, Shield, SlidersHorizontal, Sparkles, Trash2, UserRound } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Linking, View } from 'react-native';
-import { DEV_TOOLS, PREVIEW, BRAND, privacyUrl, TERMS_URL, VERSION } from '@/config';
+import { DEV_TOOLS, DOWNLOAD, PREVIEW, BRAND, privacyUrl, TERMS_URL, VERSION } from '@/config';
 import { GOAL_LABEL } from '@/content/labels';
 import { appleDeletionCode } from '@/services/apple';
 import { purchases } from '@/services/purchases';
@@ -42,24 +42,24 @@ export default function Settings() {
         <Row between style={{ minHeight: 64 }}><View style={{ flex: 1 }}><Txt v="strong">Spoken cues</Txt><Txt v="small">Says your rest time, the last 10 seconds and what’s next</Txt></View><Toggle label="Spoken cues" on={sound.voice} onChange={(on) => { void saveSound({ voice: on }); if (on) say('Spoken cues are on'); }} /></Row>,
       ]}</List></Section>
 
-      <Section title="Subscription"><List>{[
+      {DOWNLOAD ? null : <Section title="Subscription"><List>{[
         <ListRow icon={Sparkles} title={pro ? BRAND.pro : 'Free plan'} detail={pro ? (devPro ? 'Developer preview, not a purchase' : 'Active') : 'See what Pro adds'} onPress={() => router.push('/paywall')} right={Go} />,
         pro && !devPro ? <ListRow title="Manage or cancel" detail="Opens your Apple Account subscriptions" onPress={() => void purchases.manage()} right={Go} /> : null,
-      ]}</List></Section>
+      ]}</List></Section>}
 
       <Section title="Account and backup"><List>{user ? [
         <ListRow icon={CloudUpload} title={user.email ?? 'Signed in'} detail={status} onPress={() => void syncNow()} right={<Txt v="small" color={C.accentText}>Back up now</Txt>} />,
         <ListRow icon={LogOut} title="Sign out" onPress={() => setAsk('out')} />,
       ] : [
-        supabase ? <ListRow icon={CloudOff} title="Sign in or create account" detail="Your training is only on this phone right now" onPress={() => router.push('/auth')} right={Go} /> : <ListRow icon={CloudOff} title="Saved on this device" detail="Accounts and backup aren’t connected in this build" />,
+        supabase ? <ListRow icon={CloudOff} title="Sign in or create account" detail="Your training is only on this phone right now" onPress={() => router.push('/auth')} right={Go} /> : <ListRow icon={CloudOff} title="Saved on this device" detail={DOWNLOAD ? 'Only in this browser. Save a backup now and then.' : 'Accounts and backup aren’t connected in this build'} onPress={DOWNLOAD ? () => router.push('/data') : undefined} />,
       ]}</List></Section>
 
       <Section title="Privacy and data"><List>{[
-        <Row between style={{ minHeight: 64 }}><View style={{ flex: 1 }}><Txt v="strong">AI coach data sharing</Txt><Txt v="small">{profile.aiConsentAt ? 'On. Your training summary is sent to Anthropic when you ask a question.' : 'Off. We’ll ask before anything is sent.'}</Txt></View><Toggle label="AI coach data sharing" on={!!profile.aiConsentAt} onChange={(on) => (on ? router.push('/coach') : updateProfile({ aiConsentAt: null }))} /></Row>,
+        DOWNLOAD ? null : <Row between style={{ minHeight: 64 }}><View style={{ flex: 1 }}><Txt v="strong">AI coach data sharing</Txt><Txt v="small">{profile.aiConsentAt ? 'On. Your training summary is sent to Anthropic when you ask a question.' : 'Off. We’ll ask before anything is sent.'}</Txt></View><Toggle label="AI coach data sharing" on={!!profile.aiConsentAt} onChange={(on) => (on ? router.push('/coach') : updateProfile({ aiConsentAt: null }))} /></Row>,
         supabase ? <Row between style={{ minHeight: 64 }}><View style={{ flex: 1 }}><Txt v="strong">Share usage counts</Txt><Txt v="small">Which features get used, with no name, email or training data</Txt></View><Toggle label="Share usage counts" on={profile.analyticsOptIn} onChange={(on) => updateProfile({ analyticsOptIn: on })} /></Row> : null,
-        <ListRow icon={FileDown} title="Import and export" onPress={() => router.push('/data')} right={Go} />,
+        <ListRow icon={FileDown} title="Backup, import and export" onPress={() => router.push('/data')} right={Go} />,
         privacyUrl() ? <ListRow icon={Shield} title="Privacy policy" onPress={() => void WebBrowser.openBrowserAsync(privacyUrl())} right={Go} /> : null,
-        <ListRow icon={Shield} title="Terms of use" onPress={() => void WebBrowser.openBrowserAsync(TERMS_URL)} right={Go} />,
+        DOWNLOAD ? null : <ListRow icon={Shield} title="Terms of use" onPress={() => void WebBrowser.openBrowserAsync(TERMS_URL)} right={Go} />,
         BRAND.supportEmail ? <ListRow icon={Mail} title="Contact support" onPress={() => void Linking.openURL(`mailto:${BRAND.supportEmail}`)} right={Go} /> : null,
         user ? <ListRow icon={Trash2} danger title="Delete account" detail="Removes your account and all training data" onPress={() => setAsk('account')} /> : <ListRow icon={Trash2} danger title="Erase all data" detail="Starts the app from scratch" onPress={() => setAsk('local')} />,
       ]}</List></Section>
@@ -75,7 +75,7 @@ export default function Settings() {
         if (code === null) { setAsk(null); return; } // They closed Apple's sheet, so they've changed their mind.
         await deleteAccount(code); leave();
       } catch { setAsk(null); setErr('Your account wasn’t deleted. Check your connection and try again.'); } }} />
-      <Confirm open={ask === 'local'} onClose={() => setAsk(null)} danger title="Erase everything?" body="Every workout, plan and check-in on this phone is deleted. There’s no backup to restore from. Export your data first if you might want it." action="Erase all data" onConfirm={async () => { await resetLocal(); leave(); }} />
+      <Confirm open={ask === 'local'} onClose={() => setAsk(null)} danger title="Erase everything?" body="Every workout, plan and check-in on this device is deleted. There’s no backup to restore from. Export your data first if you might want it." action="Erase all data" onConfirm={async () => { await resetLocal(); leave(); }} />
     </Screen>
   );
 }
