@@ -66,10 +66,20 @@
       "typedRoutes": false
     },
     "plugins": [
-      ["expo-router", {"asyncRoutes": false}],
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ],
       "expo-font",
       "expo-sqlite",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-sharing",
       "expo-web-browser",
       "expo-apple-authentication",

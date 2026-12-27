@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ArrowLeft, ChevronRight, CloudOff, CloudUpload, Dumbbell, FileDown, LogOut, Mail, Shield, SlidersHorizontal, Sparkles, Trash2, UserRound } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Platform, Linking, View } from 'react-native';
 import { BRAND, privacyUrl, TERMS_URL, VERSION } from '@/config';
 import { GOAL_LABEL } from '@/content/labels';
+import { appleDeletionCode } from '@/services/apple';
 import { purchases } from '@/services/purchases';
 import { supabase } from '@/services/supabase';
 import { activeGym, deleteAccount, isPro, resetLocal, setDevPro, signOut, syncNow, unsyncedCount, updateProfile, useStore } from '@/store';
@@ -61,7 +62,12 @@ export default function Settings() {
 
       <Sheet open={name !== null} onClose={() => setName(null)} title="Your name" footer={<Button label="Save" onPress={() => { updateProfile({ name: name!.trim() }); setName(null); }} />}><Field label="First name" value={name ?? ''} onChangeText={setName} maxLength={40} autoFocus /></Sheet>
       <Confirm open={ask === 'out'} onClose={() => setAsk(null)} title="Sign out?" body={pending ? `${plural(pending, 'change')} haven’t been backed up yet and will be lost. Back up first if you’re online.` : 'Your training is backed up. It’s removed from this phone until you sign in again.'} danger={pending > 0} action="Sign out" onConfirm={async () => { await signOut(); leave(); }} />
-      <Confirm open={ask === 'account'} onClose={() => setAsk(null)} danger title="Delete your account?" body={`Your account and every workout, plan and check-in are permanently deleted.${pro ? ' This doesn’t cancel your subscription. Cancel it in your Apple Account settings too.' : ''}`} action="Delete account" onConfirm={async () => { try { await deleteAccount(); leave(); } catch { setAsk(null); setErr('Your account wasn’t deleted. Check your connection and try again.'); } }} />
+      <Confirm open={ask === 'account'} onClose={() => setAsk(null)} danger title="Delete your account?" body={`Your account and every workout, plan and check-in are permanently deleted.${pro ? ' This doesn’t cancel your subscription. Cancel it in your Apple Account settings too.' : ''}`} action="Delete account" onConfirm={async () => { try {
+        const apple = Platform.OS === 'ios' && (await supabase!.auth.getSession()).data.session?.user.app_metadata.providers?.includes('apple');
+        const code = apple ? await appleDeletionCode() : undefined;
+        if (code === null) { setAsk(null); return; } // They closed Apple's sheet, so they've changed their mind.
+        await deleteAccount(code); leave();
+      } catch { setAsk(null); setErr('Your account wasn’t deleted. Check your connection and try again.'); } }} />
       <Confirm open={ask === 'local'} onClose={() => setAsk(null)} danger title="Erase everything?" body="Every workout, plan and check-in on this phone is deleted. There’s no backup to restore from. Export your data first if you might want it." action="Erase all data" onConfirm={async () => { await resetLocal(); leave(); }} />
     </Screen>
   );

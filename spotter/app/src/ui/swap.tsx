@@ -53,7 +53,7 @@ export function SwapSheet({ workout, item, open, onClose, onMoved }: { workout: 
             <View key={o.exercise.id}>{i ? <Rule /> : null}<Press onPress={() => { tap(); choose(o); }} scale={0.99} accessibilityLabel={`${o.exercise.name}, ${o.match}. ${o.reasons.join('. ')}`} style={{ paddingVertical: S.m }}>
               <Row between style={{ alignItems: 'flex-start' }}>
                 <View style={{ flex: 1, gap: 2 }}><Txt v="strong" style={{ fontSize: 17 }}>{o.exercise.name}</Txt><Txt v="small" color={i === 0 ? C.accentText : C.dim}>{o.match}</Txt>{o.reasons.slice(0, 2).map((r) => <Txt key={r} v="small">{r}</Txt>)}</View>
-                <View style={{ alignItems: 'flex-end' }}>{t.kg ? <><Txt v="heading">{formatLoad(t.kg, u)}</Txt><Txt v="small">{t.action === 'estimate' ? 'estimate' : 'from your log'}</Txt></> : <Txt v="small" style={{ paddingTop: 3 }}>{o.exercise.loadType === 'external' ? 'New to you' : 'Bodyweight'}</Txt>}</View>
+                <View style={{ alignItems: 'flex-end' }}>{t.kg ? <><Txt v="heading">{formatLoad(t.kg, u)}</Txt><Txt v="small">{t.action === 'estimate' ? 'estimate' : 'from your log'}</Txt></> : <Txt v="small" style={{ paddingTop: 3 }}>{o.exercise.loadType === 'external' || o.exercise.loadType === 'assisted' ? 'New to you' : 'Bodyweight'}</Txt>}</View>
               </Row>
             </Press></View>); })}</View> : <Txt color={C.dim}>Nothing else at your gym does the same job. Come back to it later, or choose something from the library.</Txt>}
         </Col>}

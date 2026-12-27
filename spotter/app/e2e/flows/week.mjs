@@ -1,8 +1,8 @@
 import { flow, onboard } from '../helpers.mjs';
 await flow('week', { now: '2026-12-21T09:00:00-05:00' }, async ({ page, tapOn, sees, check, go, t }) => {
   await onboard(t); await page.clock.setSystemTime(new Date('2026-12-23T18:00:00-05:00')); await go('/today');
-  await sees('Full Body A didn’t happen'); await page.getByRole('button', { name: /didn’t happen/ }).or(page.getByText('didn’t happen')).first().click(); await sees('Rework your week'); await sees('was Monday');
-  await tapOn('Use this week'); await sees('Moved from Monday');
+  await sees('Full Body A didn’t happen'); await page.getByRole('button', { name: /didn’t happen/ }).or(page.getByText('didn’t happen')).first().click(); await sees('Rework your week'); await sees('Moved from Monday');
+  await sees('As planned'); check('shows the whole week', (await page.getByText(/^Full Body [ABC]$/).locator('visible=true').count()) >= 3); await tapOn('Use this week'); await sees('Moved from Monday');
   await page.reload(); await page.waitForTimeout(500); await sees('Moved from Monday');
   await go('/today'); check('banner is gone', !(await page.getByText('didn’t happen').count()));
   await go('/plan'); await page.getByRole('button', { name: 'Full Body C' }).first().click().catch(() => page.getByText('Full Body C').first().click()); await sees('Move to'); await page.getByRole('button', { name: /^Sun 27/ }).click(); await page.waitForTimeout(200); await sees('Moved from');

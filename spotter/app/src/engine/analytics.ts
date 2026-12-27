@@ -98,7 +98,7 @@ export function insights(workouts: Workout[], profile: Profile, today: string): 
   const flat = trends.filter((t) => t.trend!.status !== 'up' && t.trend!.spanDays >= 21).sort((a, b) => a.trend!.pctPerMonth - b.trend!.pctPerMonth)[0];
   if (flat) {
     const e = getExercise(flat.id);
-    out.push({ id: `flat:${flat.id}`, tone: 'watch', exerciseId: flat.id, title: `${e.name} has levelled off`, body: `Your estimated max has ${flat.trend!.status === 'down' ? 'slipped slightly' : 'stayed about the same'} across ${flat.trend!.sessions} sessions. That's normal, and usually temporary.`, next: `Try one of these for three weeks: ${e.variations[0] ? `switch to ${e.variations[0].toLowerCase()}, ` : ''}add one set, or rest a minute longer between sets.`, evidence: flat.hist.slice(0, 4).map((h) => `${h.date}: est. max ${formatLoad(Math.round(h.best1rm ?? 0), u)}`) });
+    out.push({ id: `flat:${flat.id}`, tone: 'watch', exerciseId: flat.id, title: `${e.name} has leveled off`, body: `Your estimated max has ${flat.trend!.status === 'down' ? 'slipped slightly' : 'stayed about the same'} across ${flat.trend!.sessions} sessions. That's normal, and usually temporary.`, next: `Try one of these for three weeks: ${e.variations[0] ? `switch to ${e.variations[0].toLowerCase()}, ` : ''}add one set, or rest a minute longer between sets.`, evidence: flat.hist.slice(0, 4).map((h) => `${h.date}: est. max ${formatLoad(Math.round(h.best1rm ?? 0), u)}`) });
   }
 
   // Look at whole weeks only, so Monday never looks like a collapse.

@@ -67,7 +67,7 @@ export const EXERCISES: Exercise[] = [
     ['Hold dumbbells in front of your thighs.', 'Push your hips back with soft knees and a flat back.', 'Lower to mid-shin, then stand by squeezing your glutes.'],
     ['Reaching for the floor by rounding the back', 'Locking the knees'], ['B-stance RDL', 'Single-leg RDL']),
   ex('trap_bar_deadlift', 'Trap Bar Deadlift', 'hinge', 'gl qu ha', 'tp lb fo', ['trap_bar'], 2, { rel: 1.05 },
-    ['Stand in the centre of the bar and grip the handles.', 'Drop your hips, lift your chest and brace.', 'Push the floor away until you stand tall.'],
+    ['Stand in the center of the bar and grip the handles.', 'Drop your hips, lift your chest and brace.', 'Push the floor away until you stand tall.'],
     ['Letting the shoulders round forward', 'Bouncing the plates'], ['High-handle or low-handle']),
   ex('kb_swing', 'Kettlebell Swing', 'hinge', 'gl ha', 'lb ab', ['kettlebell'], 2, { rel: 0.2 },
     ['Hike the kettlebell back between your legs.', 'Snap your hips forward so the bell floats to chest height.', 'Let it fall back into the next hinge.'],

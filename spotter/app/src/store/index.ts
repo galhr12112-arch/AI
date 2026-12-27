@@ -280,9 +280,10 @@ export async function signOut() {
   set({ user: null });
   await resetLocal();
 }
-export async function deleteAccount() {
+/** `appleCode` lets the server revoke Sign in with Apple. */
+export async function deleteAccount(appleCode?: string) {
   if (!supabase) return;
-  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST', body: { appleCode } });
   if (error) throw error;
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   set({ user: null });
