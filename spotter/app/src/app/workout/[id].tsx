@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getExercise } from '@/content/exercises';
 import { MUSCLE_LABEL } from '@/content/labels';
 import { remainingMinutes } from '@/engine/duration';
+import { personalRecords } from '@/engine/analytics';
 import { exerciseHistory } from '@/engine/history';
 import type { Exercise, SetLog, Units, Workout, WorkoutExercise } from '@/engine/types';
 import { formatLoad, fromUnits, increment, toUnits, uid } from '@/engine/util';
 import { track } from '@/services/analytics';
+import { play, say } from '@/services/sound';
 import { usePoseResult } from '@/pose/result';
 import { countable, counterAvailable } from '@/pose/support';
 import { discardWorkout, finishWorkout, saveWorkout, useStore } from '@/store';
@@ -102,7 +104,16 @@ function Session({ w }: { w: Workout }) {
   const edit = (f: (x: WorkoutExercise) => WorkoutExercise) => saveWorkout({ ...w, exercises: w.exercises.map((y) => (y.id === x!.id ? f(y) : y)) });
   const doneSets = w.exercises.reduce((a, y) => a + y.sets.filter((s) => s.doneAt).length, 0);
   const openSets = w.exercises.reduce((a, y) => a + y.sets.filter((s) => !s.doneAt).length, 0);
-  const finish = () => { stopRest(); const d = finishWorkout(w); void track('workout_completed'); cheer(); router.replace(`/summary/${d.id}?new=1`); };
+  const finish = () => { stopRest(); const d = finishWorkout(w); void track('workout_completed'); cheer(); play('finish');
+    const records = personalRecords(useStore.getState().workouts).filter((p) => p.workoutId === d.id).length;
+    say(`Workout complete.${records ? ` ${plural(records, 'new record')}.` : ''}`); router.replace(`/summary/${d.id}?new=1`); };
+
+  // Tell someone holding a plank when they've reached the target. They can't look at the screen.
+  useEffect(() => {
+    if (timing === null || !set) return;
+    const id = setTimeout(() => { play('done'); say('That’s your target'); }, Math.max(0, timing + set.targetReps * 1000 - Date.now()));
+    return () => clearTimeout(id);
+  }, [timing, set?.id]);
 
   const kg = num(draft.kg), kgStored = kg === null || kg === 0 ? null : fromUnits(kg, u);
   const log = () => {
@@ -118,10 +129,10 @@ function Session({ w }: { w: Workout }) {
     const exercises = w.exercises.map((y) => (y.id === x.id ? { ...y, sets } : y));
     saveWorkout({ ...w, exercises });
     setSid(null); setError('');
-    if (editing) return;
+    if (editing) { play('log'); return; }
     const more = sets.find((s) => !s.doneAt);
     const nx = more ? null : w.exercises.slice(index + 1).find((y) => nextOpen(y)) ?? w.exercises.find((y) => y.id !== x.id && nextOpen(y));
-    if (!more && !nx) { stopRest(); return; }
+    if (!more && !nx) { stopRest(); play('log'); say('That’s every set.'); return; }
     startRest(w.id, set.id, set.kind === 'warmup' ? Math.min(60, x.rx.restSec) : x.rx.restSec, more ? `Next: ${e.name}` : `Next: ${getExercise(nx!.exerciseId).name}`);
     if (nx) setXid(nx.id);
   };
@@ -181,7 +192,7 @@ function Session({ w }: { w: Workout }) {
         </>}
       </ScrollView>
       {Bottom({ children: allDone && !sid ? <Button label="Finish workout" onPress={finish} /> : set && e ? <Row gap={S.s}>
-        {e.loadType === 'timed' && !set.doneAt && timing === null ? <Button label="Time it" icon={Timer} kind="secondary" onPress={() => setTiming(Date.now())} style={{ paddingHorizontal: S.l }} /> : null}
+        {e.loadType === 'timed' && !set.doneAt && timing === null ? <Button label="Time it" icon={Timer} kind="secondary" onPress={() => { stopRest(); play('start'); say('Go'); setTiming(Date.now()); }} style={{ paddingHorizontal: S.l }} /> : null}
         <Button label={set.doneAt ? 'Save set' : timing !== null ? 'Stop and log' : 'Log set'} icon={timing !== null ? Square : Check} onPress={log} style={{ flex: 1 }} />
       </Row> : x ? <Button label="Next exercise" onPress={() => { const n = w.exercises.find((y) => nextOpen(y)); if (n) setXid(n.id); }} /> : null })}
 

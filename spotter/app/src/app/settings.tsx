@@ -7,6 +7,7 @@ import { DEV_TOOLS, PREVIEW, BRAND, privacyUrl, TERMS_URL, VERSION } from '@/con
 import { GOAL_LABEL } from '@/content/labels';
 import { appleDeletionCode } from '@/services/apple';
 import { purchases } from '@/services/purchases';
+import { play, saveSound, say, useSound } from '@/services/sound';
 import { supabase } from '@/services/supabase';
 import { activeGym, deleteAccount, isPro, resetLocal, setDevPro, signOut, syncNow, unsyncedCount, updateProfile, useStore } from '@/store';
 import { back, plural } from '@/ui/hooks';
@@ -18,6 +19,7 @@ const List = ({ children }: { children: ReactNode[] }) => <View>{children.filter
 export default function Settings() {
   const { profile, user, sync, lastSynced, devPro } = useStore();
   const pro = useStore(isPro), gym = useStore((s) => activeGym(s));
+  const sound = useSound();
   const [name, setName] = useState<string | null>(null);
   const [ask, setAsk] = useState<null | 'out' | 'account' | 'local'>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -33,6 +35,11 @@ export default function Settings() {
         <ListRow icon={SlidersHorizontal} title="Goal and plan" value={GOAL_LABEL[profile.goal]} onPress={() => router.push('/plan-settings')} right={Go} />,
         <ListRow icon={Dumbbell} title="Gyms and equipment" value={gym?.name} onPress={() => router.push('/gyms')} right={Go} />,
         <Row between style={{ minHeight: 60 }}><Txt v="strong">Units</Txt><Row gap={S.s}><Chip label="kg" on={profile.units === 'kg'} onPress={() => updateProfile({ units: 'kg' })} /><Chip label="lb" on={profile.units === 'lb'} onPress={() => updateProfile({ units: 'lb' })} /></Row></Row>,
+      ]}</List></Section>
+
+      <Section title="Sound"><List>{[
+        <Row between style={{ minHeight: 64 }}><View style={{ flex: 1 }}><Txt v="strong">Sound effects</Txt><Txt v="small">Timer start, countdown, rest over and finished workouts</Txt></View><Toggle label="Sound effects" on={sound.effects} onChange={(on) => { void saveSound({ effects: on }); if (on) play('done'); }} /></Row>,
+        <Row between style={{ minHeight: 64 }}><View style={{ flex: 1 }}><Txt v="strong">Spoken cues</Txt><Txt v="small">Says your rest time, the last 10 seconds and what’s next</Txt></View><Toggle label="Spoken cues" on={sound.voice} onChange={(on) => { void saveSound({ voice: on }); if (on) say('Spoken cues are on'); }} /></Row>,
       ]}</List></Section>
 
       <Section title="Subscription"><List>{[

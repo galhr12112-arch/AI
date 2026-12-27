@@ -12,6 +12,7 @@ import { report } from '@/services/monitoring';
 import { purchases } from '@/services/purchases';
 import { remote, supabase } from '@/services/supabase';
 import type { Collection, Doc } from './docs';
+import { loadSound, saveSound } from '@/services/sound';
 import { storage } from './storage';
 import { syncOnce } from './sync';
 
@@ -116,6 +117,7 @@ export async function boot() {
     docs = new Map((await storage.all()).map((d) => [k(d.collection, d.id), d]));
     project();
     set({ devPro: DEV_TOOLS && (await storage.getMeta('devPro')) === '1' });
+    await loadSound();
     setAnalytics(!!get().profile?.analyticsOptIn);
     ensureWeek();
     set({ ready: true });
@@ -270,6 +272,7 @@ export async function setDevPro(on: boolean) { if (!DEV_TOOLS) return; await sto
 export async function resetLocal() {
   await writes;
   await storage.clear();
+  await saveSound(); // whether this phone is muted isn't training data
   docs = new Map();
   project();
   set({ undo: null, devPro: false, lastSynced: null });
