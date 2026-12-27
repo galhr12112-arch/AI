@@ -45,3 +45,4 @@ yarn-error.*
 /public/pose/wasm
 /public/pose/vision_bundle.mjs
 /public/pose/pose_landmarker_lite.task
+dist-preview*/

@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import { create } from 'zustand';
-import { cloudEnabled, FREE_SMART_ACTIONS_PER_WEEK } from '@/config';
+import { DEV_TOOLS, cloudEnabled, FREE_SMART_ACTIONS_PER_WEEK } from '@/config';
 import type { Adaptation } from '@/engine/adapt';
 import { generatePlan } from '@/engine/plan';
 import { applyReorg, materializeWeek, type Reorg } from '@/engine/schedule';
@@ -115,7 +115,7 @@ export async function boot() {
     await storage.init();
     docs = new Map((await storage.all()).map((d) => [k(d.collection, d.id), d]));
     project();
-    set({ devPro: __DEV__ && (await storage.getMeta('devPro')) === '1' });
+    set({ devPro: DEV_TOOLS && (await storage.getMeta('devPro')) === '1' });
     setAnalytics(!!get().profile?.analyticsOptIn);
     ensureWeek();
     set({ ready: true });
@@ -263,8 +263,8 @@ export function consumeSmart(): boolean {
   write([{ c: 'usage', id, data: { id, smart: (s.usage.find((u) => u.id === id)?.smart ?? 0) + 1 } }]);
   return true;
 }
-/** Development builds only. Compiled out of release behaviour by the __DEV__ check in boot and here. */
-export async function setDevPro(on: boolean) { if (!__DEV__) return; await storage.setMeta('devPro', on ? '1' : null); set({ devPro: on }); }
+/** Development and browser preview only. Kept out of store builds by the DEV_TOOLS check in boot and here. */
+export async function setDevPro(on: boolean) { if (!DEV_TOOLS) return; await storage.setMeta('devPro', on ? '1' : null); set({ devPro: on }); }
 
 // ── Account and data
 export async function resetLocal() {

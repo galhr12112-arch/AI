@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { BRAND, FREE_SMART_ACTIONS_PER_WEEK, privacyUrl, TERMS_URL } from '@/config';
+import { DEV_TOOLS, BRAND, FREE_SMART_ACTIONS_PER_WEEK, privacyUrl, TERMS_URL } from '@/config';
 import { track } from '@/services/analytics';
 import { report } from '@/services/monitoring';
 import { purchases } from '@/services/purchases';
@@ -63,7 +63,7 @@ export default function Paywall() {
       {offers === null ? <ActivityIndicator color={C.accent} /> : offers.length ? <Col gap={S.s}>{offers.map((o) => { const on = o.id === offer?.id; return (
         <Press key={o.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tap(); setSel(o.id); }} style={{ borderRadius: R.m, borderWidth: 1.5, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.accentSoft : C.surface, padding: S.l }}><Row between><View><Txt v="strong">{o.id === 'yearly' ? 'Yearly' : 'Monthly'}</Txt>{o.perMonth ? <Txt v="small">Works out at {o.perMonth} a month</Txt> : null}</View><Txt v="heading">{o.price}<Txt v="small"> / {period(o)}</Txt></Txt></Row></Press>); })}</Col>
         : !purchases.available ? <Note>Subscriptions aren’t switched on in this build, so nothing can be bought here. Everything listed as free works fully.</Note> : null}
-      {__DEV__ && !purchases.available ? <Button label="Developer: open settings to preview Pro" kind="ghost" small onPress={() => router.push('/settings')} /> : null}
+      {DEV_TOOLS && !purchases.available ? <Button label="Open settings to preview Pro" kind="ghost" small onPress={() => router.push('/settings')} /> : null}
     </Screen>
   );
 }

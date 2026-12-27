@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 /** Everything about the brand lives here so a rename is a one-file change (plus app.json and store copy). */
 export const BRAND = {
@@ -17,6 +18,9 @@ export const ENV = {
   /** Hosted copy of public/pose. The web build serves it itself. */
   poseUrl: process.env.EXPO_PUBLIC_POSE_URL ?? '',
 };
+/** Browser preview (scripts/preview.mjs). Web only, so a store build can never switch it on. */
+export const PREVIEW = Platform.OS === 'web' && process.env.EXPO_PUBLIC_PREVIEW === '1';
+export const DEV_TOOLS = __DEV__ || PREVIEW;
 export const VERSION = Constants.expoConfig?.version ?? '1.0.0';
 export const cloudEnabled = !!(ENV.supabaseUrl && ENV.supabaseKey);
 export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';

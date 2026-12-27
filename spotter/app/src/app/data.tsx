@@ -4,6 +4,7 @@ import { exportCsv, importCsv, type ImportResult } from '@/engine/importer';
 import { completed } from '@/engine/history';
 import type { Units } from '@/engine/types';
 import { track } from '@/services/analytics';
+import { PREVIEW } from '@/config';
 import { pickCsv, shareText } from '@/services/files';
 import { importWorkouts, useStore } from '@/store';
 import { back, plural } from '@/ui/hooks';
@@ -33,8 +34,8 @@ export default function DataScreen() {
       </Section>
       <Section title="Take it with you">
         <Txt color={C.dim}>{plural(n, 'workout')} on this device. Export is free and always will be.</Txt>
-        <Button label="Export workouts (CSV)" icon={Download} kind="secondary" disabled={!n} onPress={() => void share(() => shareText(`spotter-workouts-${today}.csv`, exportCsv(workouts, profile?.units ?? 'kg'), 'text/csv'))} />
-        <Button label="Export everything (JSON)" icon={Download} kind="secondary" onPress={() => void share(() => shareText(`spotter-data-${today}.json`, JSON.stringify({ profile, gyms, plan, workouts, checkins }, null, 2), 'application/json'))} />
+        <Button label={PREVIEW ? 'Copy workouts (CSV)' : 'Export workouts (CSV)'} icon={Download} kind="secondary" disabled={!n} onPress={() => void share(() => shareText(`spotter-workouts-${today}.csv`, exportCsv(workouts, profile?.units ?? 'kg'), 'text/csv'))} />
+        <Button label={PREVIEW ? 'Copy everything (JSON)' : 'Export everything (JSON)'} icon={Download} kind="secondary" onPress={() => void share(() => shareText(`spotter-data-${today}.json`, JSON.stringify({ profile, gyms, plan, workouts, checkins }, null, 2), 'application/json'))} />
       </Section>
     </Screen>
   );

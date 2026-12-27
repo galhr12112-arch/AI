@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { ArrowLeft, ChevronRight, CloudOff, CloudUpload, Dumbbell, FileDown, LogOut, Mail, Shield, SlidersHorizontal, Sparkles, Trash2, UserRound } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Linking, View } from 'react-native';
-import { BRAND, privacyUrl, TERMS_URL, VERSION } from '@/config';
+import { DEV_TOOLS, PREVIEW, BRAND, privacyUrl, TERMS_URL, VERSION } from '@/config';
 import { GOAL_LABEL } from '@/content/labels';
 import { appleDeletionCode } from '@/services/apple';
 import { purchases } from '@/services/purchases';
@@ -57,7 +57,7 @@ export default function Settings() {
         user ? <ListRow icon={Trash2} danger title="Delete account" detail="Removes your account and all training data" onPress={() => setAsk('account')} /> : <ListRow icon={Trash2} danger title="Erase all data" detail="Starts the app from scratch" onPress={() => setAsk('local')} />,
       ]}</List></Section>
       {err ? <Note tone="bad">{err}</Note> : null}
-      {__DEV__ ? <Section title="Developer"><Row between><View style={{ flex: 1 }}><Txt v="strong">Preview Pro</Txt><Txt v="small">Development builds only. No purchase is made.</Txt></View><Toggle label="Preview Pro" on={devPro} onChange={(v) => void setDevPro(v)} /></Row></Section> : null}
+      {DEV_TOOLS ? <Section title={PREVIEW ? 'Preview' : 'Developer'}><Row between><View style={{ flex: 1 }}><Txt v="strong">Preview Pro</Txt><Txt v="small">For testing only. No purchase is made.</Txt></View><Toggle label="Preview Pro" on={devPro} onChange={(v) => void setDevPro(v)} /></Row></Section> : null}
       <Txt v="caption">{BRAND.name} {VERSION}. General fitness guidance, not medical advice. Talk to a doctor before starting if you have a health condition or an injury.</Txt>
 
       <Sheet open={name !== null} onClose={() => setName(null)} title="Your name" footer={<Button label="Save" onPress={() => { updateProfile({ name: name!.trim() }); setName(null); }} />}><Field label="First name" value={name ?? ''} onChangeText={setName} maxLength={40} autoFocus /></Sheet>
