@@ -1,4 +1,4 @@
-import { getExercise } from '../data/exercises';
+import { getExercise } from '../content/exercises';
 import { isCompound } from './plan';
 import { nextTarget } from './progression';
 import type { PlanDay, Prescription, SetLog, Units, Workout, WorkoutExercise } from './types';

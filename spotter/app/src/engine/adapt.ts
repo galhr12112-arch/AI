@@ -1,5 +1,5 @@
-import { getExercise } from '../data/exercises';
-import { EQUIPMENT_LABEL } from '../data/labels';
+import { getExercise } from '../content/exercises';
+import { EQUIPMENT_LABEL } from '../content/labels';
 import { remainingMinutes, remainingSeconds } from './duration';
 import { isCompound } from './plan';
 import { buildExercise, type BuildCtx } from './session';

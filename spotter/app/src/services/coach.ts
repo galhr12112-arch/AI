@@ -1,6 +1,6 @@
 import { fetch } from 'expo/fetch';
 import { ENV } from '@/config';
-import { getExercise } from '@/data/exercises';
+import { getExercise } from '@/content/exercises';
 import type { CoachAction } from '@/engine/localCoach';
 import { supabase } from './supabase';
 

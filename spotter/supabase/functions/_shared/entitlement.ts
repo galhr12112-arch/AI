@@ -17,7 +17,8 @@ export async function fetchEntitlement(userId: string, secret: string, f: typeof
 
 export async function safeEqual(a: string, b: string): Promise<boolean> {
   const enc = new TextEncoder();
-  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest('SHA-256', enc.encode(s))));
+  const hash = (s: string) => crypto.subtle.digest('SHA-256', enc.encode(s));
+  const [x, y] = await Promise.all([hash(a), hash(b)]);
   const u = new Uint8Array(x), v = new Uint8Array(y);
   let diff = 0;
   for (let i = 0; i < u.length; i++) diff |= u[i]! ^ v[i]!;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, getExercise } from '../src/data/exercises';
-import { EQUIPMENT_PRESETS } from '../src/data/labels';
+import { EXERCISES, getExercise } from '../src/content/exercises';
+import { EQUIPMENT_PRESETS } from '../src/content/labels';
 import { easier, fitTime, forCrowdedGym, withoutEquipment } from '../src/engine/adapt';
 import { insights, personalRecords, strengthTrend, weekStreak, workoutVolume } from '../src/engine/analytics';
 import { planMinutes, remainingMinutes } from '../src/engine/duration';

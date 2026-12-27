@@ -1,4 +1,4 @@
-import { getExercise } from '../data/exercises';
+import { getExercise } from '../content/exercises';
 import type { Prescription, Workout, WorkoutExercise } from './types';
 
 const SETUP = 60;

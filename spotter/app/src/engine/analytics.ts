@@ -1,5 +1,5 @@
-import { getExercise } from '../data/exercises';
-import { MUSCLE_LABEL } from '../data/labels';
+import { getExercise } from '../content/exercises';
+import { MUSCLE_LABEL } from '../content/labels';
 import { completed, exerciseHistory, workSets, type ExerciseSession } from './history';
 import { muscleSets, setsBetween } from './recovery';
 import type { Goal, Muscle, Profile, Units, Workout } from './types';

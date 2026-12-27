@@ -1,4 +1,4 @@
-import { getExercise } from '../data/exercises';
+import { getExercise } from '../content/exercises';
 import type { SetLog, Workout } from './types';
 import { e1rm } from './util';
 

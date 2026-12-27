@@ -1,5 +1,5 @@
-import { EXERCISES, getExercise } from '../data/exercises';
-import { DAY_LONG, GOAL_LABEL, MUSCLE_LABEL } from '../data/labels';
+import { EXERCISES, getExercise } from '../content/exercises';
+import { DAY_LONG, GOAL_LABEL, MUSCLE_LABEL } from '../content/labels';
 import { planMinutes } from './duration';
 import type { Equipment, Exercise, Goal, Gym, Level, Muscle, Pattern, Plan, PlanDay, Prescription, Profile } from './types';
 import { uid } from './util';

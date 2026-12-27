@@ -1,4 +1,4 @@
-import { EXERCISES, getExercise } from '../data/exercises';
+import { EXERCISES, getExercise } from '../content/exercises';
 import { exerciseHistory, type ExerciseSession } from './history';
 import type { Exercise, Pattern, Prescription, Units, Workout } from './types';
 import { daysBetween, floorLoad, formatLoad, increment, loadFor, mean, roundLoad } from './util';

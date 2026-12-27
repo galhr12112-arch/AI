@@ -1,5 +1,5 @@
-import { getExercise } from '../data/exercises';
-import { DAY_LONG } from '../data/labels';
+import { getExercise } from '../content/exercises';
+import { DAY_LONG } from '../content/labels';
 import { plannedWorkout } from './session';
 import type { Muscle, Plan, Profile, Workout } from './types';
 import { addDays, weekday, weekStart } from './util';

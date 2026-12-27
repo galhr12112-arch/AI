@@ -1,5 +1,5 @@
-import { EXERCISES, getExercise } from '../data/exercises';
-import { GOAL_LABEL, MUSCLE_LABEL } from '../data/labels';
+import { EXERCISES, getExercise } from '../content/exercises';
+import { GOAL_LABEL, MUSCLE_LABEL } from '../content/labels';
 import { insights, personalRecords, strengthTrend, weeklySeries } from './analytics';
 import { remainingMinutes } from './duration';
 import { completed, exerciseHistory } from './history';

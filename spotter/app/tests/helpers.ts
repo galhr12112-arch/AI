@@ -1,4 +1,4 @@
-import { EQUIPMENT_PRESETS } from '../src/data/labels';
+import { EQUIPMENT_PRESETS } from '../src/content/labels';
 import { buildExercises } from '../src/engine/session';
 import type { Gym, PlanDay, Prescription, Profile, SetLog, Workout, WorkoutExercise } from '../src/engine/types';
 import { uid } from '../src/engine/util';

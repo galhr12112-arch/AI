@@ -1,5 +1,5 @@
-import { EXERCISES, getExercise } from '../data/exercises';
-import { EQUIPMENT_LABEL, MUSCLE_LABEL, PATTERN_LABEL } from '../data/labels';
+import { EXERCISES, getExercise } from '../content/exercises';
+import { EQUIPMENT_LABEL, MUSCLE_LABEL, PATTERN_LABEL } from '../content/labels';
 import { exerciseHistory } from './history';
 import { isCompound, levelCap, NEAR, NOT_MAIN, prescribe, usable } from './plan';
 import type { Equipment, Exercise, Muscle, Prescription, Profile, Workout } from './types';
