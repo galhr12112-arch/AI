@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+app/ios/
+app/android/
+.env
+.env.local
+*.p8
+*.mobileprovision
+app/expo-env.d.ts
+.DS_Store
