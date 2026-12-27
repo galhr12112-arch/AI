@@ -1,7 +1,7 @@
 project_id = "spotter"
 [auth]
-site_url = "spotter://"
-additional_redirect_urls = ["spotter://**"]
+site_url = "spotterai://"
+additional_redirect_urls = ["spotterai://**"]
 minimum_password_length = 10
 [auth.email]
 enable_signup = true

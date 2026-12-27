@@ -37,3 +37,12 @@ export function Barbell({ kg, units, label = true }: { kg: number; units: Units;
     </View>
   );
 }
+
+/** The loaded end of a bar, seen side-on and cropped. Brand artwork. */
+export function PlateArt() {
+  const P: [number, number, number, string][] = [[232, 34, 300, '#FF7A33'], [194, 34, 300, '#E5692A'], [160, 30, 216, '#8D8C93'], [134, 22, 150, '#6C6B72'], [116, 14, 100, '#55545A']];
+  return <Svg width="100%" height="100%" viewBox="0 0 340 320" preserveAspectRatio="xMaxYMid meet" accessibilityLabel="A loaded barbell">
+    <Rect x={24} y={148} width={210} height={24} rx={5} fill="#3A393F" /><Rect x={270} y={136} width={16} height={48} rx={4} fill="#A9A8AE" /><Rect x={284} y={152} width={80} height={16} fill="#77767D" />
+    {P.map(([x, w, h, f]) => <Rect key={x} x={x} y={160 - h / 2} width={w} height={h} rx={7} fill={f} />)}
+  </Svg>;
+}

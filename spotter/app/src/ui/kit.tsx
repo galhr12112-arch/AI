@@ -29,11 +29,11 @@ export function Txt({ v = 'body', color, center, style, ...p }: TextProps & { v?
 
 // ── Pressable with physical feedback
 const APress = Animated.createAnimatedComponent(Pressable);
-export function Press({ children, style, onPressIn, onPressOut, scale = 0.975, ...p }: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle>; scale?: number }) {
+export function Press({ children, style, onPressIn, onPressOut, scale = 0.975, disabled, ...p }: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle>; scale?: number }) {
   const k = useSharedValue(0);
-  const a = useAnimatedStyle(() => ({ transform: [{ scale: 1 - k.value * (1 - scale) }], opacity: 1 - k.value * 0.18 }));
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: 1 - k.value * (1 - scale) }], opacity: (1 - k.value * 0.18) * (disabled ? 0.38 : 1) }), [disabled]);
   return (
-    <APress accessibilityRole="button" {...p} onPressIn={(e) => { k.value = withTiming(1, { duration: 70 }); onPressIn?.(e); }} onPressOut={(e) => { k.value = withTiming(0, { duration: 160 }); onPressOut?.(e); }} style={[a, style, p.disabled ? { opacity: 0.4 } : null]}>
+    <APress accessibilityRole="button" {...p} disabled={disabled} onPressIn={(e) => { k.value = withTiming(1, { duration: 70 }); onPressIn?.(e); }} onPressOut={(e) => { k.value = withTiming(0, { duration: 160 }); onPressOut?.(e); }} style={[a, style]}>
       {children}
     </APress>
   );
@@ -89,7 +89,7 @@ export function Header({ title, onBack, backIcon: Back = X, right, subtitle }: {
   return (
     <Row between style={{ minHeight: 44 }}>
       <Row gap={S.s} style={{ flex: 1 }}>
-        {onBack ? <View style={{ marginLeft: -10 }}><IconButton icon={Back} label="Close" onPress={onBack} /></View> : null}
+        {onBack ? <View style={{ marginLeft: -10 }}><IconButton icon={Back} label={Back === X ? 'Close' : 'Back'} onPress={onBack} /></View> : null}
         <View style={{ flex: 1 }}><Txt v="title" numberOfLines={2}>{title}</Txt>{subtitle ? <Txt v="small">{subtitle}</Txt> : null}</View>
       </Row>
       {right}
@@ -107,9 +107,9 @@ export function ListRow({ title, detail, value, icon: Icon, onPress, right, dang
   return onPress ? <Press onPress={() => { tap(); onPress(); }} scale={0.99} accessibilityLabel={[title, detail, value].filter(Boolean).join(', ')}>{body}</Press> : body;
 }
 /** A selectable answer. Big target, instant feedback. */
-export function Choice({ title, detail, on, onPress, icon: Icon }: { title: string; detail?: string; on?: boolean; onPress: () => void; icon?: LucideIcon }) {
+export function Choice({ title, detail, on, onPress, icon: Icon, action }: { action?: boolean; title: string; detail?: string; on?: boolean; onPress: () => void; icon?: LucideIcon }) {
   return (
-    <Press onPress={() => { tap(); onPress(); }} accessibilityRole="radio" accessibilityState={{ checked: !!on }} accessibilityLabel={title} style={[st.choice, on && { borderColor: C.accent, backgroundColor: C.accentSoft }]}>
+    <Press onPress={() => { tap(); onPress(); }} accessibilityRole={action ? 'button' : 'radio'} accessibilityState={action ? undefined : { checked: !!on }} accessibilityLabel={title} accessibilityHint={detail} style={[st.choice, on && { borderColor: C.accent, backgroundColor: C.accentSoft }]}>
       {Icon ? <Icon size={24} color={on ? C.accent : C.dim} strokeWidth={1.9} /> : null}
       <View style={{ flex: 1, gap: 2 }}><Txt v="strong" style={{ fontSize: 17 }}>{title}</Txt>{detail ? <Txt v="small">{detail}</Txt> : null}</View>
     </Press>
@@ -141,7 +141,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }]} />
+        <Pressable accessible={false} importantForAccessibility="no" tabIndex={-1} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }]} />
         <Animated.View entering={SlideInDown.duration(260)} accessibilityViewIsModal style={[st.sheet, { paddingBottom: Math.max(i.bottom, S.l) }]}>
           <Row between style={{ paddingHorizontal: GUTTER, paddingTop: S.l }}><Txt v="title" style={{ fontSize: 27, flex: 1 }}>{title}</Txt><IconButton icon={X} label="Close" onPress={onClose} color={C.dim} /></Row>
           <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ padding: GUTTER, paddingTop: S.m, gap: S.l }}>{children}</ScrollView>
@@ -167,7 +167,7 @@ const st = StyleSheet.create({
   button: { minHeight: 54, borderRadius: R.m, paddingHorizontal: S.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.s },
   buttonSmall: { minHeight: 44, paddingHorizontal: S.l, alignSelf: 'flex-start' },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: R.full, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chip: { minHeight: 44, alignSelf: 'flex-start', paddingHorizontal: 14, borderRadius: R.full, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 6 },
   choice: { minHeight: 68, borderRadius: R.m, borderWidth: 1.5, borderColor: C.surface, backgroundColor: C.surface, paddingHorizontal: S.l, paddingVertical: S.m, flexDirection: 'row', alignItems: 'center', gap: S.l },
   input: { minHeight: 52, borderRadius: R.m, borderWidth: 1.5, backgroundColor: C.surface, paddingHorizontal: S.l, color: C.text, fontFamily: F.body, fontSize: 17 } as TextStyle,
   sheet: { backgroundColor: '#17171A', borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '88%', width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },

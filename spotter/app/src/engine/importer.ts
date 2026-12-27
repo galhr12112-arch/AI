@@ -1,5 +1,5 @@
 import { EXERCISES } from '../content/exercises';
-import type { SetLog, Units, Workout, WorkoutExercise } from './types';
+import type { Equipment, SetLog, Units, Workout, WorkoutExercise } from './types';
 import { fromUnits, LB } from './util';
 
 export function parseCsv(text: string): string[][] {
@@ -36,7 +36,15 @@ const NAMES: Record<string, string> = {
   'standing calf raise machine': 'calf_raise_machine', 'seated calf raise machine': 'calf_raise_machine', 'plank': 'plank', 'hanging leg raise': 'hanging_leg_raise', 'cable crunch': 'cable_crunch', 't bar row': 't_bar_row', 'trap bar deadlift': 'trap_bar_deadlift', 'deadlift trap bar': 'trap_bar_deadlift', 'shrug dumbbell': 'shrug',
 };
 for (const e of EXERCISES) NAMES[norm(e.name)] ??= e.id;
-export const matchName = (n: string): string | null => NAMES[norm(n)] ?? null;
+const SUFFIX: Record<string, Equipment[]> = { barbell: ['barbell'], dumbbell: ['dumbbell'], cable: ['cable'], kettlebell: ['kettlebell'], machine: [], bodyweight: [] };
+export function matchName(n: string): string | null {
+  const key = norm(n), hit = NAMES[key];
+  if (hit) return hit;
+  // "Triceps Pushdown (Cable)" is our "Triceps Pushdown", as long as the equipment agrees.
+  const last = key.split(' ').at(-1)!, kit = SUFFIX[last];
+  const base = kit ? NAMES[key.slice(0, -last.length).trim()] : undefined;
+  return base && kit!.every((k) => EXERCISES.find((e) => e.id === base)!.equipment.includes(k)) ? base : null;
+}
 
 function parseDate(s: string): Date | null {
   // Strong: 2024-01-31 18:05:12 · Hevy: 31 Jan 2024, 18:05

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerLocally, coachSnapshot, findExercise, type CoachContext } from '../src/engine/localCoach';
-import { exportCsv, importCsv, parseCsv } from '../src/engine/importer';
+import { exportCsv, importCsv, matchName, parseCsv } from '../src/engine/importer';
 import { generatePlan } from '../src/engine/plan';
 import { LB } from '../src/engine/util';
 import { done, gym, profile, session, set } from './helpers';
@@ -37,4 +37,9 @@ describe('import and export', () => {
   });
   it('is idempotent and rejects other files', () => { expect(importCsv(strong, 'lb').workouts[0]!.id).toBe(importCsv(strong, 'lb').workouts[0]!.id); expect(() => importCsv('a,b\n1,2', 'kg')).toThrow(/Strong or Hevy/); expect(() => importCsv('', 'kg')).toThrow(); });
   it('round-trips an export', () => { const rows = parseCsv(exportCsv(ws, 'kg')); expect(rows.length).toBe(3); expect(rows[1]).toEqual(['2026-02-20', 'W', 'Barbell Bench Press', '1', 'work', '80', '8', '2']); });
+
+  it('matches a name with an equipment suffix only when the equipment agrees', () => {
+    expect(matchName('Triceps Pushdown (Cable)')).toBe('triceps_pushdown');
+    expect(matchName('Triceps Pushdown (Kettlebell)')).toBeNull();
+  });
 });

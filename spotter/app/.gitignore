@@ -6,6 +6,7 @@ node_modules/
 # Expo
 .expo/
 dist/
+dist-dev/
 web-build/
 expo-env.d.ts
 
@@ -39,3 +40,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# copied by scripts/pose.mjs
+/public/pose/wasm
+/public/pose/vision_bundle.mjs
+/public/pose/pose_landmarker_lite.task

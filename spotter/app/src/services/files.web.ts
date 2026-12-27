@@ -1,0 +1,6 @@
+export function pickCsv(): Promise<string | null> {
+  return new Promise((resolve) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.csv,text/csv'; i.onchange = async () => resolve(i.files?.[0] ? await i.files[0].text() : null); i.oncancel = () => resolve(null); i.click(); });
+}
+export async function shareText(name: string, text: string, mimeType: string) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mimeType })); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}

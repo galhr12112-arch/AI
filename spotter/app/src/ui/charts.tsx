@@ -11,7 +11,7 @@ const useScrub = (n: number, x0: number, dx: number) => {
   const at = (e: GestureResponderEvent) => { const k = Math.max(0, Math.min(n - 1, Math.round((e.nativeEvent.locationX - x0) / dx))); setI((p) => { if (p !== k) tap(); return k; }); };
   return [i !== null && i < n ? i : null, { onStartShouldSetResponder: () => true, onMoveShouldSetResponder: () => true, onResponderTerminationRequest: () => true, onResponderGrant: at, onResponderMove: at }] as const;
 };
-const shortDate = (k: string) => { const [, m, d] = k.split('-').map(Number); return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m! - 1]}`; };
+const shortDate = (k: string) => { const [, m, d] = k.split('-').map(Number); return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m! - 1]} ${d}`; };
 
 export function LineChart({ points, format, height = 150, title }: { points: { date: string; value: number }[]; format: (v: number) => string; height?: number; title: string }) {
   const [w, onLayout] = useWidth();
@@ -73,7 +73,7 @@ export function Spark({ values, width = 72, height = 28, color = C.accent }: { v
   if (values.length < 2) return <View style={{ width }} />;
   const mn = Math.min(...values), mx = Math.max(...values), r = mx - mn || 1;
   const p = values.map((v, i) => [3 + (i * (width - 6)) / (values.length - 1), 4 + (1 - (v - mn) / r) * (height - 8)] as const);
-  return <Svg width={width} height={height} accessible={false}><Path d={p.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" /><Circle cx={p[p.length - 1]![0]} cy={p[p.length - 1]![1]} r={2.8} fill={color} /></Svg>;
+  return <Svg width={width} height={height}><Path d={p.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" /><Circle cx={p[p.length - 1]![0]} cy={p[p.length - 1]![1]} r={2.8} fill={color} /></Svg>;
 }
 /** Where this week's sets sit against a broad guide range. */
 export function RangeBar({ value, range, max }: { value: number; range: [number, number]; max: number }) {
