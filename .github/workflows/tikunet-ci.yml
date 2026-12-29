@@ -35,10 +35,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t tikunet .
-      - name: The image starts with 512MB and can scan
+      - name: The image scans real sites within 512MB
         run: |
-          docker run -d --name t --memory=512m --memory-swap=512m -p 8790:8790 -e RENDER= tikunet
+          docker network create net && docker run -d --name db --network net -e POSTGRES_PASSWORD=test postgres:16
+          for i in $(seq 30); do docker exec db pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker run -d --name tikunet --network net --memory=512m --memory-swap=512m -p 8790:8790 -e DATABASE_URL=postgres://postgres:test@db:5432/postgres tikunet
           for i in $(seq 40); do curl -fs localhost:8790/health && break; sleep 1; done
-          to=$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Origin: http://localhost:8790' -d url=https://example.com http://localhost:8790/scan)
-          for i in $(seq 40); do s=$(curl -s "$to/status"); echo "$s"; case "$s" in *done*) break;; *failed*) docker logs t; exit 1;; esac; sleep 2; done
-          docker stats --no-stream t; docker logs t; case "$s" in *done*) ;; *) exit 1;; esac
+          for site in example.com nodejs.org; do
+            to=$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Origin: http://localhost:8790' -d url=https://$site http://localhost:8790/scan)
+            for i in $(seq 40); do s=$(curl -s "$to/status"); case "$s" in *'"done"'*|*'"failed"'*) break;; esac; sleep 2; done
+            echo "$site $s"; case "$s" in *'"done"'*) ;; *) docker logs tikunet; exit 1;; esac
+          done
+          echo "peak MB: $(( $(docker exec tikunet cat /sys/fs/cgroup/memory.peak) / 1048576 ))"
+          docker exec tikunet sh -c 'id -un; grep oom /sys/fs/cgroup/memory.events'; docker logs tikunet
