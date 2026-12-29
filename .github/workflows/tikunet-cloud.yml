@@ -1,0 +1,33 @@
+# Wakes the service so that support, reports and queued scans run with nobody at a computer, and keeps a nightly encrypted backup.
+# Scheduled workflows run only from the default branch. Needs variable TIKUNET_URL and secret TIKUNET_CRON_SECRET.
+name: Tikunet cloud jobs
+on:
+  schedule:
+    - cron: "7,37 4-20 * * *"
+    - cron: "22 1 * * *"
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: tikunet-cloud
+jobs:
+  tick:
+    if: vars.TIKUNET_URL != '' && github.event.schedule != '22 1 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { URL: "${{ vars.TIKUNET_URL }}", KEY: "${{ secrets.TIKUNET_CRON_SECRET }}" }
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 20 --max-time 90 -X POST -H "Authorization: Bearer $KEY" "$URL/cron/tick"
+  backup:
+    if: vars.TIKUNET_URL != '' && github.event.schedule != '7,37 4-20 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse to store customer data, even encrypted, in a public repository
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          test "$(gh api repos/${{ github.repository }} --jq .private)" = true || { echo "::error::Make this repository private to turn on nightly backups. Until then download them from /admin/log."; exit 1; }
+      - env: { URL: "${{ vars.TIKUNET_URL }}", KEY: "${{ secrets.TIKUNET_CRON_SECRET }}" }
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 20 --max-time 120 -X POST -H "Authorization: Bearer $KEY" "$URL/cron/backup" -o tikunet.backup && test -s tikunet.backup
+      - uses: actions/upload-artifact@v4
+        with: { name: "tikunet-backup-${{ github.run_id }}", path: tikunet.backup, retention-days: 30 }

@@ -1,0 +1,21 @@
+# Render blueprint for Tikunet. In Render: New > Blueprint > this repository > Blueprint path: tikunet/render.yaml
+services:
+  - type: web
+    name: tikunet
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./tikunet/Dockerfile
+    dockerContext: ./tikunet
+    buildFilter: { paths: ["tikunet/**"] }
+    healthCheckPath: /health
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: ADMIN_EMAIL, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }
+      - { key: CRON_SECRET, generateValue: true }
+      - { key: PAYMENT_WEBHOOK_SECRET, generateValue: true }
+      - { key: BACKUP_KEY, generateValue: true }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }

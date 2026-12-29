@@ -1,0 +1,44 @@
+name: Tikunet tests
+on:
+  push:
+    paths: ["tikunet/**", ".github/workflows/tikunet-ci.yml"]
+permissions: { contents: read }
+defaults: { run: { working-directory: tikunet } }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { part: [unit, app, e2e] } }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: tk }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: tikunet/package-lock.json }
+      - run: npm ci
+      - if: matrix.part == 'unit'
+        run: npm run typecheck && npm audit --omit=dev --audit-level=high && node --import tsx --test tests/unit.test.ts
+      - if: matrix.part != 'unit'
+        run: npx playwright-core install --with-deps chromium
+      - if: matrix.part == 'app'
+        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/tk" }
+        run: node --import tsx --test tests/app.test.ts
+      - if: matrix.part == 'e2e'
+        run: npm run test:e2e
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t tikunet .
+      - name: The image starts with 512MB and can scan
+        run: |
+          docker run -d --name t --memory=512m --memory-swap=512m -p 8790:8790 -e RENDER= tikunet
+          for i in $(seq 40); do curl -fs localhost:8790/health && break; sleep 1; done
+          to=$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Origin: http://localhost:8790' -d url=https://example.com http://localhost:8790/scan)
+          for i in $(seq 40); do s=$(curl -s "$to/status"); echo "$s"; case "$s" in *done*) break;; *failed*) docker logs t; exit 1;; esac; sleep 2; done
+          docker stats --no-stream t; docker logs t; case "$s" in *done*) ;; *) exit 1;; esac

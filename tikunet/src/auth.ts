@@ -65,7 +65,9 @@ export const safeNext = (n: unknown) => (typeof n === "string" && /^\/(?![/\\])[
 export const equal = (a: string, b: string) => { const x = createHash("sha256").update(a).digest(), y = createHash("sha256").update(b).digest(); return timingSafeEqual(x, y); };
 export const hmac = (secret: string, data: string | Buffer) => createHmac("sha256", secret).update(data).digest("hex");
 /** Address of the visitor, hashed with a value that changes daily: only used for rate limits. */
-export const ipKey = (req: Request) => sha(`${new Date().toDateString()}|${config.cronSecret}|${req.ip}`).slice(0, 24);
+// Render sits behind Cloudflare, which overwrites cf-connecting-ip with the visitor's address. Elsewhere anyone could send that header, so it is ignored.
+const visitorIp = (req: Request) => (process.env.RENDER && String(req.headers["cf-connecting-ip"] ?? "")) || req.ip;
+export const ipKey = (req: Request) => sha(`${new Date().toDateString()}|${config.cronSecret}|${visitorIp(req)}`).slice(0, 24);
 
 export async function ensureAdmin() {
   if (!config.adminEmail || !config.adminPassword) return;

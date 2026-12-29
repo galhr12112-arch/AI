@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium, type Browser, type Page, type LaunchOptions } from "playwright-core";
 import { config } from "../config.ts";
 import { fixColor } from "./color.ts";
 import { resolvePublic, startEgress } from "./egress.ts";
@@ -148,6 +148,13 @@ async function shoot(page: Page): Promise<string | null> {
   } catch { return null; }
 }
 
+let sandbox = true;
+/** Uses Chromium's own sandbox where the host allows it. Many container hosts do not, and then the container is the boundary. */
+async function launch(o: LaunchOptions): Promise<Browser> {
+  if (sandbox) try { return await chromium.launch({ ...o, chromiumSandbox: true }); } catch { sandbox = false; console.warn("Chromium's sandbox is not available on this host"); }
+  return chromium.launch(o);
+}
+
 export async function scanSite(startUrl: string, maxPages: number, progress: (t: string) => Promise<void> = async () => {}): Promise<{ result: ScanResult; shot: string | null }> {
   const start = normalizeUrl(startUrl);
   const host = new URL(start).hostname;
@@ -157,7 +164,7 @@ export async function scanSite(startUrl: string, maxPages: number, progress: (t:
   // Scans are capped so that one stuck site cannot block the queue.
   const timer = setTimeout(() => void browser?.close().catch(() => {}), 60_000 + maxPages * 45_000);
   try {
-    browser = await chromium.launch({
+    browser = await launch({
       ...(config.chromiumPath ? { executablePath: config.chromiumPath } : {}),
       proxy: { server: egress.url, bypass: "<-loopback>" },
       args: ["--disable-dev-shm-usage", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-gpu", "--js-flags=--max-old-space-size=192"],
