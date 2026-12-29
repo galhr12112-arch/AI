@@ -1,0 +1,34 @@
+{
+  "name": "tikunet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "From website URL to a priced, white-label accessibility repair quote",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --import tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
+    "test:e2e": "node --import tsx tests/e2e.ts",
+    "restore": "node --import tsx scripts/restore.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@electric-sql/pglite": "^0.6.4",
+    "axe-core": "^4.14.1",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.63.0",
+    "tsx": "^4.23.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}
