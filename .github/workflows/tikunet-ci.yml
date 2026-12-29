@@ -21,7 +21,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: tikunet/package-lock.json }
       - run: npm ci
       - if: matrix.part == 'unit'
-        run: npm run typecheck && npm audit --omit=dev --audit-level=high && node --import tsx --test tests/unit.test.ts
+        run: npm run typecheck && npm audit --omit=dev --audit-level=high && node --import tsx --test tests/unit.test.ts tests/egress.test.ts
       - if: matrix.part != 'unit'
         run: npx playwright-core install --with-deps chromium
       - if: matrix.part == 'app'
