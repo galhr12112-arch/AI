@@ -1,26 +1,22 @@
-# TODO
+# מה נשאר
 
-## Account owner
-- [ ] Settle the tax file and who legally holds the business, bank and hosting accounts
-- [ ] Open Neon and Render accounts and deploy (steps in `tikunet/README.md`)
-- [ ] Fill in seller and payment details in `/admin/settings`
-- [ ] Ask the bank or Bit whether the account may receive business payments
-- [ ] Have terms, privacy, accessibility statement and first outreach message checked by a lawyer
-- [ ] Make the repository private if nightly backups should run from GitHub
-- [ ] Merge to the default branch so the scheduled jobs start
-- [ ] Approve and send the first 10 messages
+## בעל החשבון
+- [ ] לסגור מי מחזיק את העסק, הבנק והאחסון, ואיך מוציאים קבלות
+- [ ] לבדוק מול ביט והבנק שמותר לקבל בחשבון תשלומים על מכירה
+- [ ] לפתוח Neon ו־Render ולהעלות לפי `lifnei/docs/04-deploy.md`
+- [ ] למלא פרטי מוכר ותשלום ב־`/admin/settings`
+- [ ] לאשר החזר מלא בתוך 14 יום, ולתת לעורך דין לעבור על התנאים, הפרטיות והצהרת הנגישות
+- [ ] להחליט אם להפוך את המאגר לפרטי, בשביל גיבוי לילי ב־GitHub
+- [ ] למזג לענף הראשי כדי שהעבודות המתוזמנות יתחילו
 
-## After deployment
-- [ ] Check the live site: free scan, sign-up, order, scheduled job, backup
-- [ ] Check that rate limits see real visitor addresses behind Render's proxy
-- [ ] Connect Brevo, then test sign-in reset and owner alerts
-- [ ] Connect AI, then read its first answers before trusting them
-- [ ] Make one small real payment, confirm it and refund it
+## אחרי העלאה
+- [ ] תשלום אמיתי קטן אחד: אישור, פתיחה, החזר
+- [ ] לבדוק שהגבלת הקצב רואה כתובות אמיתיות מאחורי Render
+- [ ] לחבר AI ולקרוא את התשובות הראשונות
+- [ ] 5 אנשים עם הצעות אמיתיות, ותיקון מה שנקרא לא נכון
+- [ ] לאשר את השבוע הראשון של התוכן
 
-## Product
-- [ ] Two-step sign-in for the owner
-- [ ] Test with a screen reader
-- [ ] Adapter for the chosen payment processor
-- [ ] Domain name
-- [ ] Run the browser as a separate user, away from the server's keys
-- [ ] After 40 contacts without an order, change the offer
+## מוצר
+- [ ] בדיקת רישום בפנקס הקבלנים
+- [ ] התחברות דו־שלבית למנהל
+- [ ] דומיין

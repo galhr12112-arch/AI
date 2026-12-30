@@ -1,0 +1,47 @@
+name: Lifnei tests
+on:
+  push:
+    paths: ["lifnei/**", ".github/workflows/lifnei-ci.yml"]
+permissions: { contents: read }
+defaults: { run: { working-directory: lifnei } }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { part: [unit, app, e2e] } }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: ls }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: lifnei/package-lock.json }
+      - run: npm ci
+      - if: matrix.part == 'unit'
+        run: npm run typecheck && npm audit --omit=dev --audit-level=high && node --import tsx --test tests/engine.test.ts tests/ai.test.ts
+      - if: matrix.part != 'unit'
+        run: npx playwright-core install --with-deps chromium
+      - if: matrix.part == 'app'
+        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/ls" }
+        run: node --import tsx --test tests/app.test.ts
+      - if: matrix.part == 'e2e'
+        run: npm run test:e2e
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t lifnei .
+      - name: The image reads a quote within 512MB and keeps it after a restart
+        run: |
+          docker network create net && docker run -d --name db --network net -e POSTGRES_PASSWORD=test postgres:16
+          for i in $(seq 30); do docker exec db pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker run -d --name web --network net --memory=512m --memory-swap=512m -p 8791:8791 -e DATABASE_URL=postgres://postgres:test@db:5432/postgres lifnei
+          for i in $(seq 40); do curl -fs localhost:8791/health && break; sleep 1; done
+          to=$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Origin: http://localhost:8791' -F kind=bath -F 'text=פירוק 3,500 ₪' http://localhost:8791/check)
+          docker restart web; for i in $(seq 40); do curl -fs localhost:8791/health && break; sleep 1; done
+          curl -fs "$to" | grep -q 'value="3500"' || { docker logs web; exit 1; }
+          echo "peak MB: $(( $(docker exec web cat /sys/fs/cgroup/memory.peak) / 1048576 ))"; docker exec web id -un; docker logs web

@@ -1,0 +1,33 @@
+# Wakes the service so that support, reports and publishing run with nobody at a computer, and keeps a nightly encrypted backup.
+# Scheduled workflows run only from the default branch. Needs variable LIFNEI_URL and secret LIFNEI_CRON_SECRET.
+name: Lifnei cloud jobs
+on:
+  schedule:
+    - cron: "11,41 4-20 * * *"
+    - cron: "52 1 * * *"
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: lifnei-cloud
+jobs:
+  tick:
+    if: vars.LIFNEI_URL != '' && github.event.schedule != '52 1 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { URL: "${{ vars.LIFNEI_URL }}", KEY: "${{ secrets.LIFNEI_CRON_SECRET }}" }
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 20 --max-time 90 -X POST -H "Authorization: Bearer $KEY" "$URL/cron/tick"
+  backup:
+    if: vars.LIFNEI_URL != '' && github.event.schedule != '11,41 4-20 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse to store customer data, even encrypted, in a public repository
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          test "$(gh api repos/${{ github.repository }} --jq .private)" = true || { echo "::error::Make this repository private to turn on nightly backups. Until then download them from /admin/log."; exit 1; }
+      - env: { URL: "${{ vars.LIFNEI_URL }}", KEY: "${{ secrets.LIFNEI_CRON_SECRET }}" }
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 20 --max-time 120 -X POST -H "Authorization: Bearer $KEY" "$URL/cron/backup" -o lifnei.backup && test -s lifnei.backup
+      - uses: actions/upload-artifact@v4
+        with: { name: "lifnei-backup-${{ github.run_id }}", path: lifnei.backup, retention-days: 30 }
